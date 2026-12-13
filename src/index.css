@@ -285,6 +285,8 @@ select option { background: var(--surface-2); color: var(--ink) }
 .render-overlay { position: absolute; inset: 0; background: #070b14d9; backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: var(--gold); z-index: 3; text-align: center; padding: 20px }
 .render-overlay strong { font-size: 15px; font-weight: 700; color: var(--ink) }
 .render-overlay span { font-size: 13px; color: var(--muted) }
+.render-overlay .render-progress { display: block; width: min(260px, 70%); height: 6px; border-radius: 99px; background: #ffffff1a; overflow: hidden }
+.render-overlay .render-progress i { display: block; height: 100%; background: var(--gold); border-radius: inherit; transition: width .3s ease }
 .preview-transport { display: flex; gap: 12px; align-items: center; padding: 14px 18px 12px }
 .play-button { height: 42px; width: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: var(--gold-ink); flex-shrink: 0; box-shadow: 0 8px 20px -8px #d6b25ecc }
 .play-button:hover:not(:disabled) { background: var(--gold-strong); transform: scale(1.04) }

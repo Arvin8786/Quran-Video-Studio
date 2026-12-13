@@ -4,7 +4,7 @@ export function recorderMime(MediaRecorderClass=globalThis.MediaRecorder){
 }
 export const NATURE_SOUND_OPTIONS=[['auto','Match the scene'],['ocean','Ocean waves'],['rain','Gentle rain'],['wind','Soft wind'],['drone','Calm tone'],['silent','No sound']];
 export const NATURE_LENGTH_OPTIONS=[[15,'15 seconds'],[60,'1 minute'],[300,'5 minutes'],[600,'10 minutes'],[1800,'30 minutes'],[3600,'1 hour']];
-const SCENE_SOUNDS={sea:'ocean',river:'ocean',rain:'rain',forest:'wind',mountain:'wind'};
+const SCENE_SOUNDS={sea:'ocean',river:'ocean',rain:'rain',forest:'wind',mountain:'wind',meadow:'wind',sky:'wind'};
 /** Picks the soundtrack for a nature video; "auto" follows the scenery category. */
 export const resolveNatureSound=(sound,category)=>sound&&sound!=='auto'?sound:(SCENE_SOUNDS[category]||'ocean');
 export const formatClock=seconds=>{const total=Math.max(0,Math.round(seconds)),h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=String(total%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${s}`:`${m}:${s}`;};
@@ -98,4 +98,42 @@ export async function recordFullVideo({canvas,context,verses=[],getBuffer,speed=
     if(recorder&&recorder.state!=='inactive'){recorder.onstop=null;recorder.stop();}
     stream.getTracks().forEach(track=>track.stop());gain.disconnect();destination.disconnect();
   }
+}
+
+/** Export sizes offered in the studio. The short side is the familiar "p" number. */
+export const EXPORT_SIZES=[['1080p','Full HD',1080,8_000_000],['1440p','QHD',1440,16_000_000],['2160p','4K',2160,32_000_000]];
+export function exportDimensions(size,aspectRatio){
+  const [, , short]=EXPORT_SIZES.find(([id])=>id===size)||EXPORT_SIZES[0],long=Math.round(short*16/9);
+  return aspectRatio==='9:16'?{width:short,height:long}:{width:long,height:short};
+}
+export const exportBitrate=size=>(EXPORT_SIZES.find(([id])=>id===size)||EXPORT_SIZES[0])[3];
+/** WebCodecs encoder settings to try, best first: H.264 (plays everywhere), then VP9 and AV1 in MP4. */
+export function videoEncoderCandidates(width,height,bitrate){
+  const pixels=width*height,avcLevel=pixels<=2_228_224?'28':pixels<=5_652_480?'32':'33',vp9Level=pixels<=2_228_224?'40':pixels<=5_652_480?'50':'51',av1Level=pixels<=2_228_224?'08':pixels<=5_652_480?'12':'13';
+  const base={width,height,bitrate,framerate:30,latencyMode:'quality'};
+  return [
+    ['avc',{...base,codec:`avc1.6400${avcLevel}`,avc:{format:'avc'}}],
+    ['avc',{...base,codec:`avc1.4d00${avcLevel}`,avc:{format:'avc'}}],
+    ['avc',{...base,codec:`avc1.4200${avcLevel}`,avc:{format:'avc'}}],
+    ['vp9',{...base,codec:`vp09.00.${vp9Level}.08`}],
+    ['av1',{...base,codec:`av01.0.${av1Level}M.08`}],
+  ];
+}
+export async function pickVideoEncoder(width,height,bitrate,Encoder=globalThis.VideoEncoder){
+  if(!Encoder?.isConfigSupported)return null;
+  for(const [name,config] of videoEncoderCandidates(width,height,bitrate)){
+    try{if((await Encoder.isConfigSupported(config)).supported)return {name,config};}catch{}
+  }
+  return null;
+}
+const supportCache=new Map();
+/** Which export sizes this browser can encode quickly, without recording in real time. */
+export function probeExportSupport(aspectRatio){
+  if(!supportCache.has(aspectRatio))supportCache.set(aspectRatio,(async()=>{
+    const ready=!!(globalThis.VideoEncoder&&globalThis.VideoFrame&&globalThis.AudioEncoder&&globalThis.OfflineAudioContext);
+    const sizes={};
+    for(const [id] of EXPORT_SIZES){const {width,height}=exportDimensions(id,aspectRatio);sizes[id]=ready&&!!(await pickVideoEncoder(width,height,exportBitrate(id)));}
+    return {fast:ready&&sizes['1080p'],sizes};
+  })().catch(()=>({fast:false,sizes:{}})));
+  return supportCache.get(aspectRatio);
 }

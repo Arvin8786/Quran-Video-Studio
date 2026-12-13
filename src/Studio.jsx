@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import StudioView from './StudioView.jsx';
 import {apiFetch,apiOrigin,assetUrl,serviceConfig,saveServiceConfig} from './service.js';
-import {recordFullVideo,createAmbient,resolveNatureSound} from './browser-renderer.js';
+import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
+import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,formatClock} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
 import { connectYoutube, disconnectYoutube, googleClientId, loadGoogleSignIn, saveGoogleClientId, saveYoutubeProfile, uploadToYoutube, youtubeProfile } from './youtube-direct.js';
 
@@ -62,179 +63,6 @@ const RECITERS_METADATA = {
     folder: 'Maher_AlMuaiqly_64kbps'
   }
 };
-
-// Curated Pexels Royalty-Free HD Background Videos (Verified Direct MP4 URLs)
-const PRESET_VIDEOS = [
-  // Sea & Ocean
-  {
-    id: 'sea-waves',
-    category: 'sea',
-    title: 'Majestic Ocean Waves & Surf',
-    durationBadge: '60s HD',
-    thumb: 'https://images.pexels.com/videos/34693119/nature-ocean-sea-slow-motion-34693119.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/34693119/14704850_1920_1080_30fps.mp4'
-  },
-  {
-    id: 'sea-deep',
-    category: 'sea',
-    title: 'Deep Blue Coastal Waves',
-    durationBadge: '45s HD',
-    thumb: 'https://images.pexels.com/videos/5668625/pexels-photo-5668625.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/5668625/5668625-hd_1366_720_30fps.mp4'
-  },
-  {
-    id: 'sea-aerial',
-    category: 'sea',
-    title: 'Tropical Coastal Surf Shore',
-    durationBadge: '50s HD',
-    thumb: 'https://images.pexels.com/videos/6748729/4k-above-sea-beach-drone-6748729.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/6748729/6748729-hd_1366_570_24fps.mp4'
-  },
-  {
-    id: 'sea-emerald',
-    category: 'sea',
-    title: 'Emerald Wave Shoreline',
-    durationBadge: '35s HD',
-    thumb: 'https://images.pexels.com/videos/34964457/pexels-photo-34964457.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/34964457/14811528_1280_720_30fps.mp4'
-  },
-  {
-    id: 'sea-sunset',
-    category: 'sea',
-    title: 'Golden Sunset Tide & Surf',
-    durationBadge: '40s HD',
-    thumb: 'https://images.pexels.com/videos/2876707/free-video-2876707.jpg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/2876707/2876707-hd_1920_1080_30fps.mp4'
-  },
-
-  // Forest & Pines
-  {
-    id: 'forest-sunrays',
-    category: 'forest',
-    title: 'Sun Rays in Pine Forest',
-    durationBadge: '58s HD',
-    thumb: 'https://images.pexels.com/videos/5535406/pexels-photo-5535406.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/5535406/5535406-hd_1920_1080_30fps.mp4'
-  },
-  {
-    id: 'forest-canopy',
-    category: 'forest',
-    title: 'Evergreen Pine Canopy',
-    durationBadge: '48s HD',
-    thumb: 'https://images.pexels.com/videos/5623817/pexels-photo-5623817.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/5623817/5623817-hd_1920_1080_24fps.mp4'
-  },
-  {
-    id: 'forest-sunflare',
-    category: 'forest',
-    title: 'Golden Woods Lens Flare',
-    durationBadge: '35s HD',
-    thumb: 'https://images.pexels.com/videos/11265968/lens-flare-slowmotion-sun-flare-11265968.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/11265968/11265968-hd_1280_720_25fps.mp4'
-  },
-  {
-    id: 'forest-mist',
-    category: 'forest',
-    title: 'Alpine Forest Mist & Clouds',
-    durationBadge: '40s HD',
-    thumb: 'https://images.pexels.com/videos/5968139/blue-clouds-cotinus-forest-5968139.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/5968139/5968139-hd_1920_1080_30fps.mp4'
-  },
-
-  // Rivers & Waterfalls
-  {
-    id: 'river-mountain',
-    category: 'river',
-    title: 'Serene Alpine River Flow',
-    durationBadge: '52s HD',
-    thumb: 'https://images.pexels.com/videos/28963293/pexels-photo-28963293.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/28963293/12529743_1920_1080_24fps.mp4'
-  },
-  {
-    id: 'waterfall-cascade',
-    category: 'river',
-    title: 'Cascading Mountain Falls',
-    durationBadge: '60s HD',
-    thumb: 'https://images.pexels.com/videos/6405064/120fps-fujifilm-slow-motion-video-waterfall-6405064.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/6405064/6405064-hd_1920_1080_24fps.mp4'
-  },
-  {
-    id: 'river-canyon',
-    category: 'river',
-    title: 'Towering Canyon River Stream',
-    durationBadge: '40s HD',
-    thumb: 'https://images.pexels.com/videos/11661110/canyon-drone-footage-drone-photography-drone-shot-11661110.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/11661110/11661110-hd_1280_720_24fps.mp4'
-  },
-  {
-    id: 'river-stones',
-    category: 'river',
-    title: 'Mountain Brook & Pebble Stones',
-    durationBadge: '30s HD',
-    thumb: 'https://images.pexels.com/videos/26855469/mountains-pebble-river-stones-26855469.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/26855469/12022116_1280_720_30fps.mp4'
-  },
-  {
-    id: 'waterfall-alpine',
-    category: 'river',
-    title: 'Alpine Forest Waterfall',
-    durationBadge: '45s HD',
-    thumb: 'https://images.pexels.com/videos/3987504/acqua-alberi-alpi-animali-3987504.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/3987504/3987504-hd_1920_1080_30fps.mp4'
-  },
-
-  // Rain & Water
-  {
-    id: 'rain-green',
-    category: 'rain',
-    title: 'Peaceful Rain on Green Leaves',
-    durationBadge: '45s HD',
-    thumb: 'https://images.pexels.com/videos/32628145/cold-climate-monsoon-monsoon-weather-pune-32628145.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/32628145/13913113_1280_720_25fps.mp4'
-  },
-  {
-    id: 'rain-monsoon',
-    category: 'rain',
-    title: 'Soft Garden Rain & Droplets',
-    durationBadge: '30s HD',
-    thumb: 'https://images.pexels.com/videos/4779387/colombia-jardin-lluvia-matas-4779387.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/4779387/4779387-hd_1920_1080_30fps.mp4'
-  },
-  {
-    id: 'rain-canopy',
-    category: 'rain',
-    title: 'Rain Falling Through Foliage',
-    durationBadge: '30s HD',
-    thumb: 'https://images.pexels.com/videos/4779388/colombia-goteras-lluvia-naturaleza-4779388.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/4779388/4779388-hd_1920_1080_30fps.mp4'
-  },
-
-  // Mountains & Clouds
-  {
-    id: 'mountain-valley',
-    category: 'mountain',
-    title: 'Majestic Alpine Valley Drone',
-    durationBadge: '45s HD',
-    thumb: 'https://images.pexels.com/videos/35274206/4k-drohnenaufnahme-4k-nature-beautiful-landscape-by-drone-beautiful-landscape-drone-35274206.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/35274206/14942934_1280_720_60fps.mp4'
-  },
-  {
-    id: 'mountain-sunrise',
-    category: 'mountain',
-    title: 'Golden Sunrise Mountain Peak',
-    durationBadge: '35s HD',
-    thumb: 'https://images.pexels.com/videos/3926075/travel-nature-sunrise-3926075.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=630&w=1200',
-    videoUrl: 'https://videos.pexels.com/video-files/3926075/3926075-hd_1920_1080_24fps.mp4'
-  },
-  {
-    id: 'clouds-ocean',
-    category: 'mountain',
-    title: 'Atmospheric Storm Clouds Horizon',
-    durationBadge: '65s HD',
-    thumb: 'https://images.pexels.com/videos/5853147/pictures/preview-0.jpg',
-    videoUrl: 'https://videos.pexels.com/video-files/5853147/5853147-hd_1366_720_30fps.mp4'
-  }
-];
 
 // Curated Quran Thematic Lessons Verses
 const QURAN_LESSONS = [
@@ -1046,7 +874,12 @@ export default function App() {
   const [loadVersion, setLoadVersion] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [renderPhase, setRenderPhase] = useState('');
+  const [renderProgress, setRenderProgress] = useState(0);
   const [renderEngine,setRenderEngine]=useState('browser');
+  const [exportSize,setExportSizeState]=useState(()=>{try{return EXPORT_SIZES.some(([id])=>id===localStorage.getItem('proease_export_size'))?localStorage.getItem('proease_export_size'):'1080p';}catch{return '1080p';}});
+  const setExportSize=value=>{setExportSizeState(value);try{localStorage.setItem('proease_export_size',value);}catch{}};
+  const [exportSupport,setExportSupport]=useState({fast:false,sizes:{},checked:false});
+  const [backgroundStatus,setBackgroundStatus]=useState('ready');
   const [natureDuration,setNatureDuration]=useState(600);
   const [natureSound,setNatureSound]=useState('auto');
   // A nature video needs scenery: start from an ocean scene instead of the plain gradient.
@@ -1065,6 +898,8 @@ export default function App() {
   const playbackGenerationRef = useRef(0);
   const ambientRef = useRef(null);
   const renderOverlayRef = useRef(null);
+  const exportDrawRef = useRef(null);
+  const activeBackgroundRef = useRef('gradient');
   const backendRenderingRef = useRef(false);
   const renderRequestRef = useRef(null);
   const backgroundKindRef=useRef(selectedVideoUrl);backgroundKindRef.current=selectedVideoUrl;
@@ -1091,7 +926,7 @@ export default function App() {
     autoPostTimerRef.current = setTimeout(() => {
       autoPostTimerRef.current = null;
       if (autoPostEnabledRef.current && completedAssetRef.current?.id === asset.id && !backendRenderingRef.current) {
-        publishToConnectedAccounts(null, completedAssetRef.current);
+        publishToConnectedAccounts(null, completedAssetRef.current, { auto: true });
       }
     }, 900);
   };
@@ -1116,10 +951,11 @@ export default function App() {
 
   // Background Video Source Tabs & Pexels Search State
   const [bgTab, setBgTab] = useState('presets'); // 'presets' | 'pexels' | 'upload'
-  const [pexelsApiKey, setPexelsApiKey] = useState('');
-  const [pexelsQuery, setPexelsQuery] = useState('ocean waves');
-  const [pexelsResults, setPexelsResults] = useState([]);
-  const [pexelsSearching, setPexelsSearching] = useState(false);
+  const [searchKeys, setSearchKeys] = useState(() => Object.fromEntries(SEARCH_PROVIDERS.map(provider => [provider.id, searchKey(provider.id)])));
+  const [searchQuery, setSearchQuery] = useState('ocean waves');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const updateSearchKey = (id, value) => { saveSearchKey(id, value); setSearchKeys(keys => ({...keys, [id]: value})); };
 
   const canvasRef = useRef(null);
   const videoRef = useRef(null);
@@ -1246,7 +1082,7 @@ export default function App() {
   };
 
   // Ambient soundtrack for previews: a calm tone for reflections, the chosen nature sound for scenery.
-  const sceneCategory = () => PRESET_VIDEOS.find(video => video.videoUrl === backgroundKindRef.current)?.category;
+  const sceneCategory = () => PRESET_VIDEOS.find(video => video.videoUrl === backgroundKindRef.current || video.sources.includes(backgroundKindRef.current))?.category;
   const currentAmbientSound = () => activeModeRef.current === 'nature' ? resolveNatureSound(natureSound, sceneCategory()) : 'drone';
   const playAmbientTone = () => {
     try {
@@ -1428,67 +1264,87 @@ export default function App() {
     return () => controller.abort();
   }, [selectedSurah, selectedLesson, activeMode, selectedReciter, loadVersion]);
 
-  // 3. Reliable Background Video Loading & Playback (Guaranteed continuous loop)
+  // 3. Background video. Each scene has backup sources; if one will not load in time, the next is tried.
   useEffect(() => {
     const v = videoRef.current;
     if (!v || !selectedVideoUrl) return;
-    if(selectedVideoUrl==='gradient'){v.pause();v.removeAttribute('src');v.load();return;}
-
+    if (selectedVideoUrl === 'gradient') { activeBackgroundRef.current = 'gradient'; setBackgroundStatus('ready'); v.pause(); v.removeAttribute('src'); v.load(); return; }
+    const sources = backgroundSources(selectedVideoUrl);
+    let attempt = -1, timer = null, done = false;
     v.crossOrigin = 'anonymous';
     v.muted = true;
     v.defaultMuted = true;
     v.loop = true;
     v.playsInline = true;
     v.autoplay = true;
-
     lastVideoCanvasRef.current = null;
-    v.onerror = () => setStatusText('Background video could not load. Choose another preset or upload a video.');
-    v.src = selectedVideoUrl;
-    v.load();
-    const p = v.play();
-    if (p !== undefined) {
-      p.catch(() => {});
-    }
-    return () => { v.onerror = null; };
+    activeBackgroundRef.current = '';
+    setBackgroundStatus('loading');
+    const next = () => {
+      clearTimeout(timer);
+      if (done) return;
+      attempt++;
+      if (attempt >= sources.length) {
+        done = true; activeBackgroundRef.current = '';
+        setBackgroundStatus('failed');
+        setStatusText('This scene would not load. Choose another scene, Studio gradient, or upload your own video.');
+        return;
+      }
+      timer = setTimeout(next, 15000);
+      v.src = sources[attempt];
+      v.load();
+      v.play()?.catch(() => {});
+    };
+    const ready = () => {
+      if (done || v.readyState < 2) return;
+      done = true; clearTimeout(timer);
+      activeBackgroundRef.current = sources[attempt];
+      setBackgroundStatus('ready');
+      v.play()?.catch(() => {});
+    };
+    v.onerror = next;
+    v.onloadeddata = ready;
+    v.oncanplay = ready;
+    next();
+    return () => { done = true; clearTimeout(timer); v.onerror = null; v.onloadeddata = null; v.oncanplay = null; };
   }, [selectedVideoUrl, workspaceTab]);
 
-  // 4. Pexels Video Search Integration
-  const searchPexels = () => {
-    if (!pexelsApiKey.trim()) { setShareStatus('Enter your Pexels API key before searching.'); return; }
-    setPexelsSearching(true);
-    const endpoint = `https://api.pexels.com/videos/search?query=${encodeURIComponent(pexelsQuery)}&orientation=landscape&per_page=12`;
-    fetch(endpoint, {
-      headers: { Authorization: pexelsApiKey }
-    })
-      .then(async res => { if (!res.ok) throw new Error(`Pexels search failed (${res.status}). Check your API key.`); return res.json(); })
-      .then(data => {
-        if (data.videos) {
-          setPexelsResults(data.videos);
-        }
-        setPexelsSearching(false);
-      })
-      .catch(err => {
-        setShareStatus(err.message || 'Pexels search failed. Please retry.');
-        setPexelsSearching(false);
-      });
+  // 4. Search free stock video from every source the user has a key for.
+  const runBackgroundSearch = async () => {
+    if (!searchQuery.trim()) return;
+    setSearching(true);
+    try {
+      const {results, errors, missingKeys} = await searchBackgrounds(searchQuery, {portrait: aspectRatio === '9:16'});
+      setSearchResults(results);
+      if (missingKeys.length === SEARCH_PROVIDERS.length) setShareStatus('Add a free key for Pexels, Pixabay or Coverr to search.');
+      else if (!results.length) setShareStatus(errors.length ? errors.join(' ') : 'No scenes found. Try other words.');
+      else if (errors.length) setShareStatus(errors.join(' '));
+    } finally { setSearching(false); }
   };
 
   // 5. Canvas Render Loop (requestAnimationFrame + 30fps Heartbeat for zero-stall captureStream)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const previewContext = canvas.getContext('2d');
 
     let isAlive = true;
     let lastPaintTime = Date.now();
 
-    const drawFrame = (overlayOnly = false, verseIndex = currentAyahIndexRef.current) => {
-      lastPaintTime = Date.now();
-      const width = canvas.width;
-      const height = canvas.height;
+    // target: an export canvas of any size. Layout is always worked out at 1080p and scaled up, so 4K text is sharp.
+    const drawFrame = (overlayOnly = false, verseIndex = currentAyahIndexRef.current, target = null) => {
+      if (!target) lastPaintTime = Date.now();
+      const ctx = target ? target.getContext('2d') : previewContext;
+      const width = target ? (aspectRatio === '9:16' ? 1080 : 1920) : canvas.width;
+      const height = target ? (aspectRatio === '9:16' ? 1920 : 1080) : canvas.height;
       ctx.save();
+      if (target) ctx.setTransform(target.width / width, 0, 0, target.height / height, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      if (!overlayOnly) {
+      if (!overlayOnly && target) {
+        const still = ctx.createLinearGradient(0, 0, width, height);
+        still.addColorStop(0, '#040d1a'); still.addColorStop(0.5, '#0a2336'); still.addColorStop(1, '#020710');
+        ctx.fillStyle = still; ctx.fillRect(0, 0, width, height);
+      } else if (!overlayOnly) {
 
       // Draw Video Background (Always renders active frame; automatically resumes if paused or ended)
       const v = videoRef.current;
@@ -1793,6 +1649,7 @@ export default function App() {
       ctx.restore();
     };
 
+    exportDrawRef.current = { overlay: (index, target) => drawFrame(true, index, target), still: (index, target) => drawFrame(false, index, target) };
     renderOverlayRef.current = (verseIndex) => {
       try { drawFrame(true, verseIndex); return canvas.toDataURL('image/png'); }
       finally { drawFrame(); }
@@ -1831,25 +1688,54 @@ export default function App() {
     reader.readAsDataURL(file);
   });
 
+  useEffect(()=>{let live=true;probeExportSupport(aspectRatio).then(result=>{if(!live)return;setExportSupport({...result,checked:true});if(result.fast)import('./fast-renderer.js').catch(()=>{});});return()=>{live=false;};},[aspectRatio]);
+  // Older browsers without WebCodecs (and anyone who sets this switch) record the preview in real time instead.
+  const legacyRecorder=()=>{try{return localStorage.getItem('proease_export_engine')==='recorder';}catch{return false;}};
   const handleBrowserVideoRender = async () => {
     if(backendRenderingRef.current||isPlayingRef.current||publishInFlightRef.current)return;
     const verses=['nature','reflection'].includes(activeMode)?[]:[...ayahData];
-    if(!verses.length&&!['nature','reflection'].includes(activeMode)){setStatusText('Load the complete Quran selection before recording.');return;}
-    const controller=new AbortController();renderRequestRef.current=controller;backendRenderingRef.current=true;isRecordingRef.current=true;
-    const metadata={...captionsKit,hashtags:[...captionsKit.hashtags]},mode=activeMode,ratio=aspectRatio;
+    if(!verses.length&&!['nature','reflection'].includes(activeMode)){setStatusText('Load the complete Quran selection before exporting.');return;}
+    const controller=new AbortController();renderRequestRef.current=controller;backendRenderingRef.current=true;
+    const metadata={...captionsKit,hashtags:[...captionsKit.hashtags]},mode=activeMode,ratio=aspectRatio,background=selectedVideoUrl==='gradient'?'gradient':activeBackgroundRef.current;
+    const fast=exportSupport.fast&&!legacyRecorder(),size=fast&&exportSupport.sizes[exportSize]?exportSize:'1080p';
     if(autoPostTimerRef.current)clearTimeout(autoPostTimerRef.current);
-    setIsBackendRendering(true);setIsRecording(true);setIsProcessingComplete(false);setRecordedFile(null);setCurrentAyahIndex(0);setRenderPhase('Preparing full video');setDownloadUrl('');completedAssetRef.current=null;setCompletedAsset(null);
+    setIsBackendRendering(true);setIsProcessingComplete(false);setRecordedFile(null);setCurrentAyahIndex(0);setRenderPhase('Preparing your video');setRenderProgress(0);setDownloadUrl('');completedAssetRef.current=null;setCompletedAsset(null);
+    const started=performance.now();
+    const onVerse=index=>{currentAyahIndexRef.current=index;setCurrentAyahIndex(index);setRenderPhase(`Creating verse ${index+1} of ${verses.length}`);};
+    const record=async()=>{
+      isRecordingRef.current=true;setIsRecording(true);
+      if(background!=='gradient'&&(!background||videoRef.current.readyState<2))throw new Error('The background is not ready. Choose another scene, or Studio gradient, in Scenery.');
+      return recordFullVideo({canvas:canvasRef.current,context:audioCtxRef.current,verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,signal:controller.signal,
+        duration:mode==='nature'?natureDuration:15,sound:currentAmbientSound(),onVerse:index=>{onVerse(index);setRenderPhase(`Recording verse ${index+1} of ${verses.length}`);},onProgress:setStatusText});
+    };
     try{
-      if(!initAudioBridge())throw new Error('Audio recording is not supported in this browser.');
-      const context=audioCtxRef.current;await context.resume();
-      if(selectedVideoUrl!=='gradient'&&videoRef.current.readyState<2)throw new Error('The background is not ready. Upload a video or choose Studio gradient in Scenery.');
+      if(!initAudioBridge())throw new Error('Audio is not supported in this browser.');
+      await audioCtxRef.current.resume();
       await document.fonts.ready;
-      const blob=await recordFullVideo({canvas:canvasRef.current,context,verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,signal:controller.signal,
-        duration:mode==='nature'?natureDuration:15,sound:currentAmbientSound(),
-        onVerse:index=>{currentAyahIndexRef.current=index;setCurrentAyahIndex(index);setRenderPhase(`Recording verse ${index+1} of ${verses.length}`);},onProgress:setStatusText});
-      const extension=blob.type.includes('mp4')?'mp4':'webm';const file=new File([blob],`ProEase_${mode}_${Date.now()}_Full_1080p.${extension}`,{type:blob.type});
-      const url=URL.createObjectURL(blob);setDownloadUrl(url);setDownloadFilename(file.name);setIsProcessingComplete(true);
-      const asset=saveCompletedVideo(file,metadata,mode,ratio);setRenderPhase('Full video ready');setStatusText('Full video ready — every selected verse included.');
+      if(logoUrl&&!logoImgObjRef.current)throw new Error('The logo is still loading. Wait a moment or choose another image.');
+      let blob,usedSize=size;
+      if(fast){
+        const {width,height}=exportDimensions(size,ratio);
+        const {renderFastVideo}=await import('./fast-renderer.js');
+        try{
+          blob=await renderFastVideo({width,height,bitrate:exportBitrate(size),verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,
+            duration:mode==='nature'?natureDuration:15,sound:currentAmbientSound(),background:background==='gradient'?{kind:'still'}:{kind:'video',url:background},
+            drawOverlay:(index,canvas)=>exportDrawRef.current.overlay(index,canvas),drawStill:(index,canvas)=>exportDrawRef.current.still(index,canvas),
+            signal:controller.signal,onVerse,onProgress:(fraction,text)=>{setRenderProgress(fraction);const elapsed=(performance.now()-started)/1000;
+              setStatusText(fraction>0.05&&fraction<1?`${text} · about ${formatClock(elapsed/fraction-elapsed)} left`:text);}});
+        }catch(error){
+          // A browser that cannot finish the fast export still gets its video, recorded in real time at 1080p.
+          if(error.name==='AbortError')throw error;
+          console.warn('Fast export failed, recording instead.',error);
+          setStatusText('Fast export is not available for this video here. Recording it in real time instead.');usedSize='1080p';blob=await record();
+        }
+      }else blob=await record();
+      const seconds=(performance.now()-started)/1000;
+      const extension=blob.type.includes('webm')?'webm':'mp4';const file=new File([blob],`ProEase_${mode}_${Date.now()}_Full_${usedSize}.${extension}`,{type:extension==='mp4'?'video/mp4':'video/webm'});
+      const url=URL.createObjectURL(file);setDownloadUrl(url);setDownloadFilename(file.name);setIsProcessingComplete(true);
+      const asset=saveCompletedVideo(file,metadata,mode,ratio);setRenderPhase('Full video ready');setRenderProgress(1);
+      setStatusText(`Full ${usedSize} video ready in ${formatClock(seconds)}. Every selected verse is included.`);
+      window.__lastExport={seconds,size:usedSize,fast:fast&&!isRecordingRef.current,bytes:file.size};
       const link=document.createElement('a');link.href=url;link.download=file.name;link.click();queueAutoPost(asset);
     }catch(error){setStatusText(error.name==='AbortError'?'Video processing cancelled.':error.message);}
     finally{isRecordingRef.current=false;backendRenderingRef.current=false;renderRequestRef.current=null;setIsRecording(false);setIsBackendRendering(false);}
@@ -1929,7 +1815,7 @@ export default function App() {
           endAyah,
           reciterFolder: resolvedFolder,
           audioUrls,
-          videoUrl: selectedVideoUrl,
+          videoUrl: selectedVideoUrl.startsWith('blob:') || selectedVideoUrl === 'gradient' ? selectedVideoUrl : activeBackgroundRef.current || selectedVideoUrl,
           videoDataUrl,
           overlays,
           processingSpeed,
@@ -2116,7 +2002,7 @@ export default function App() {
 
           if (autoPostOnFinish) {
             setTimeout(() => {
-              if (autoPostEnabledRef.current) publishToConnectedAccounts(null, saveCompletedVideo(new File([blob], filename, { type: outputMime }), captionsKit, activeModeRef.current, aspectRatioRef.current));
+              if (autoPostEnabledRef.current) publishToConnectedAccounts(null, saveCompletedVideo(new File([blob], filename, { type: outputMime }), captionsKit, activeModeRef.current, aspectRatioRef.current), { auto: true });
             }, 900);
           }
         };
@@ -2274,7 +2160,7 @@ export default function App() {
 
           if (autoPostOnFinish) {
             setTimeout(() => {
-              if (autoPostEnabledRef.current) publishToConnectedAccounts(null, saveCompletedVideo(new File([blob], filename, { type: outputMime }), captionsKit, activeModeRef.current, aspectRatioRef.current));
+              if (autoPostEnabledRef.current) publishToConnectedAccounts(null, saveCompletedVideo(new File([blob], filename, { type: outputMime }), captionsKit, activeModeRef.current, aspectRatioRef.current), { auto: true });
             }, 900);
           }
         };
@@ -2473,7 +2359,7 @@ export default function App() {
   };
 
   // Publish the completed artifact, independently of settings for the next video.
-  const publishToConnectedAccounts = async (specificChannels = null, asset = completedAssetRef.current) => {
+  const publishToConnectedAccounts = async (specificChannels = null, asset = completedAssetRef.current, { auto = false } = {}) => {
     if (publishInFlightRef.current) return;
     if (!asset?.file) { setShareStatus('Create a video before posting.'); return; }
     if (autoPostTimerRef.current) { clearTimeout(autoPostTimerRef.current); autoPostTimerRef.current = null; }
@@ -2496,11 +2382,12 @@ export default function App() {
         if (channel.direct) {
           let outcome;
           try {
-            const posted = await uploadToYoutube({ file: asset.file, metadata: asset.metadata, privacy: channel.privacy || 'public',
+            const posted = await uploadToYoutube({ file: asset.file, metadata: asset.metadata, privacy: channel.privacy || 'public', interactive: !auto,
               onProgress: percent => setChannel({ status: 'uploading', stepMsg: `Uploading to YouTube · ${percent}%` }) });
             outcome = { status: 'uploaded', stepMsg: posted.message, postUrl: posted.postUrl, postId: posted.id };
           } catch (error) {
-            outcome = { status: error.uncertain ? 'review' : 'failed', stepMsg: error.message, postUrl: 'https://studio.youtube.com/' };
+            outcome = { status: error.uncertain ? 'review' : 'failed', stepMsg: error.message, postUrl: 'https://studio.youtube.com/', signInRequired: Boolean(error.signInRequired) };
+            if (error.signInRequired) setShareStatus(error.message);
           }
           asset.outcomes[target] = outcome;
           if (completedAssetRef.current?.id === asset.id) updateAsset({ ...asset, outcomes: { ...asset.outcomes } });
@@ -2711,9 +2598,9 @@ export default function App() {
  publishModalData,publishedHistory,previewVoiceover,surahs,selectedSurah,setSelectedSurah,selectedLesson,setSelectedLesson,lessonCategory,setLessonCategory,lessonSearch,setLessonSearch,
  selectedReciter,setSelectedReciter,ayahData,currentAyahIndex,isPlaying,selectedVideoUrl,setSelectedVideoUrl,bgCategory,setBgCategory,processingSpeed,setProcessingSpeed,statusText,
  downloadUrl,aspectRatio,setAspectRatio,copiedField,shareStatus,setShareStatus,showAiModal,setShowAiModal,logoUrl,setLogoUrl,
- bgTab,setBgTab,pexelsApiKey,setPexelsApiKey,pexelsQuery,setPexelsQuery,pexelsResults,pexelsSearching,searchPexels,
+ bgTab,setBgTab,searchKeys,updateSearchKey,searchQuery,setSearchQuery,searchResults,searching,runBackgroundSearch,
  canvasRef,videoRef,audioRefA,audioRefB,isBackendRendering,handleBackendVideoRender,startPlaybackOrRecording,stopPlayback,filteredLessons,filteredPresets,captionsKit,
  copyToClipboard,publishToConnectedAccounts,handleToggleAutoPost,handleDisconnectSocial,handleVerifyAndSaveToken,handleLaunchOAuthPopup,handleConnectYoutubeDirect,googleClientId,handleNativeShare,
  tikTokCreator,tikTokSettings,setTikTokSettings,renderEngine,setRenderEngine,natureDuration,setNatureDuration,natureSound,setNatureSound,serviceState,serviceVersion,saveServiceConfig,serviceConfig,completedAsset,updateAsset,isPublishing,inspectorTab,setInspectorTab,workspaceTab,setWorkspaceTab,mobileMenuOpen,setMobileMenuOpen,
- setLoadVersion,loadError,renderPhase,authForm,setAuthForm,QURAN_LESSONS,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
+ setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,authForm,setAuthForm,QURAN_LESSONS,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
 }
