@@ -12,6 +12,6 @@ const results=await Promise.all(urls.map(async url=>{
     return {url,ok,detail:`${response.status} ${type||'no type'} cors=${cors||'none'}`};
   }catch(error){return {url,ok:false,detail:error.message};}
 }));
-for(const result of results)console.log(`${result.ok?'::notice':'::warning'} title=Scene ${result.ok?'ok':'failed'}::${result.url} ${result.detail}`);
+for(const result of results.filter(result=>!result.ok))console.log(`::warning title=Scene failed::${result.url} ${result.detail}`);
 const broken=PRESET_VIDEOS.filter(video=>!video.sources.some(url=>results.find(result=>result.url===url)?.ok));
 console.log(`::notice title=Scene summary::${results.filter(result=>result.ok).length} of ${results.length} clips usable; scenes with no usable source: ${broken.map(video=>video.title).join(', ')||'none'}`);

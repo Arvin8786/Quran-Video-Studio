@@ -11,7 +11,7 @@ const root=path.resolve(import.meta.dirname,'..');
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'quran-pages-'));
 const prefix='/Quran-Video-Studio/';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-let server,service,chrome,socket;
+let server,service,chrome,socket;const timings=[];
 async function until(check,message,timeout=20000){const end=Date.now()+timeout;while(Date.now()<end){if(await check())return;await delay(100);}throw new Error(message);}
 async function listen(server){await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));return `http://127.0.0.1:${server.address().port}`;}
 try{
@@ -82,7 +82,7 @@ try{
  const newExport=async(pattern,timeout=60000)=>{let found;await until(()=>{found=fs.readdirSync(temporary).find(name=>pattern.test(name)&&!name.endsWith('.crdownload')&&!exported.has(name));return !!found;},'Complete video was not downloaded',timeout);exported.add(found);lastFile=path.join(temporary,found);return lastFile;};
  const inspect=file=>{const media=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',file]));return {media,video:media.streams.find(stream=>stream.codec_type==='video'),sound:media.streams.find(stream=>stream.codec_type==='audio')};};
  const exportAndWait=async(timeout=60000)=>{await evaluate('window.__lastExport=null');await click('Export video');await until(()=>evaluate('!!window.__lastExport'),'Export did not finish',timeout);return evaluate('window.__lastExport');};
- const timings=[];
+
  // Before: the old real-time recorder, kept as the fallback.
  await evaluate("localStorage.setItem('proease_export_engine','recorder')");
  const before=await exportAndWait();assert.equal(before.fast,false);await until(()=>contains('Full video ready'),'Recorded export did not finish');
@@ -153,6 +153,10 @@ try{
  assert.deepEqual(errors,[],'Uncaught browser errors');
  for(const line of timings)console.log(`::notice title=Export timing::${line}`);
  console.log(`GitHub Pages checks passed: 114 bundled Surahs, all seven verses, ${Number(media.format.duration).toFixed(2)}s complete ${path.extname(file)} video/audio, ${timings.join('; ')}, cancellation, cross-origin service/key setup and mobile layout.`);
+}catch(error){
+ console.log(`::error title=Pages test::${String(error?.stack||error).replace(/\r?\n/g,'%0A').slice(0,3000)}`);
+ for(const line of timings)console.log(`::notice title=Export timing::${line}`);
+ throw error;
 }finally{
  socket?.close();server?.closeAllConnections();server?.close();service?.closeAllConnections();service?.close();if(chrome)try{process.kill(-chrome.pid,'SIGTERM');}catch{}
  await delay(250);fs.rmSync(temporary,{recursive:true,force:true});
