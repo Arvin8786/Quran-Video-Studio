@@ -10,7 +10,7 @@ GitHub Pages cannot run Express, FFmpeg or social OAuth endpoints. Sending a vid
 2. Merge the source changes into `main`. **Build and deploy Quran Studio** installs dependencies, bundles the Quran dataset and deploys `dist/` with the correct repository path.
 3. Open <https://arvin8786.github.io/Quran-Video-Studio/>. Choose a lesson or Surah, preview it, then choose **Export video**. The complete file downloads automatically; **Download full video** downloads it again.
 
-Browser recording runs at playback speed and waits for the last verse and the recorder's final bytes. Keep this tab open; recording pauses when the tab is hidden. Cancelling or losing recitation audio does not produce a partial download. Current Chrome/Edge can record MP4; browsers without MP4 recording use WebM with an accurate file extension. Both formats include video and audio. Use the processing service for a consistent H.264/AAC MP4. Very long Surahs need enough browser memory for the final video.
+In Chrome and Edge, export renders faster than real time with WebCodecs and [Mediabunny](https://mediabunny.dev/): each verse's audio is decoded once, its frames are drawn at full size and encoded straight into an MP4, so the preview and the source video never stall and the tab can be in the background. Choose **Video size** 1080p, 1440p or 4K; sizes the browser cannot encode are disabled, and 4K takes about four times as long as 1080p. Long videos are written to browser storage instead of memory. Browsers without WebCodecs (and the fallback if the fast export fails) record the live preview at playback speed at 1080p; keep that tab open. Cancelling or losing recitation audio never produces a partial download.
 
 All 114 Surahs / 6,236 verses are bundled at build time from pinned `quran-json@3.1.2`, so Quran text does not depend on a live API. Recitation audio still needs access to EveryAyah; a connected service supplies a proxy fallback. **Studio gradient** needs no background download; uploaded videos also work when external scenery is unavailable. The build preserves the dataset's upstream license and attribution in `quran/LICENSE.txt` and `quran/ATTRIBUTION.md`. Text/English translation come from [The Noble Quran Encyclopedia](https://quranenc.com/), transliteration from [Tanzil](https://tanzil.net/trans/en.transliteration), distributed by [Quran JSON](https://github.com/risan/quran-json). Verse wording is unchanged.
 
@@ -81,7 +81,21 @@ Browser checks require Chromium on `PATH` or `CHROME_BIN` pointing to Chrome. Th
 
 ## Nature scenery videos
 
-Choose **Nature Loop**, then pick a length (15 seconds to 1 hour), a soundtrack (ocean, rain, wind, calm tone, none, or matched to the scene) and a scene. Browser export records in real time, so a 30-minute video takes 30 minutes with the tab open; long browser recordings use a lower bitrate to fit in memory. The processing service renders long videos in a few minutes: it encodes one loop of the scene and repeats it without re-encoding. Videos over 70 MB download in full; upload those through the platform's own site.
+Choose **Nature Loop**, then pick a length (15 seconds to 1 hour), a soundtrack (ocean, rain, wind, calm tone, none, or matched to the scene) and a scene. Both the fast browser export and the processing service encode one loop of the scene and repeat it without re-encoding, so long videos take minutes, not their full length.
+
+## Background scenes and search keys
+
+**Scenery → Curated** has free clips from Pexels and Mixkit (sea, forest, river, rain, mountain, meadow and sky). Every curated scene has a backup clip from the other library: if a clip does not load within 15 seconds, the next one is used, and if all fail the studio says so and you can pick another scene or **Studio gradient**.
+
+**Scenery → Search** searches Pexels, Pixabay and Coverr together. Each needs its own free key, entered under **Search keys** and kept only in that browser:
+
+| Library | Get a key | Free limit |
+| --- | --- | --- |
+| Pexels | <https://www.pexels.com/api/new/> | 200 searches an hour |
+| Pixabay | <https://pixabay.com/api/docs/> (sign in, the key is shown on that page) | 100 searches a minute |
+| Coverr | <https://coverr.co/developers> | 50 searches an hour; free keys must show the "Videos by Coverr" credit, which the Search tab does |
+
+Keys can also be set at build time as `VITE_PEXELS_API_KEY`, `VITE_PIXABAY_API_KEY` and `VITE_COVERR_API_KEY`, but anything in a `VITE_*` variable is public in the published site, so only use keys you are happy to share. Videos over 70 MB download in full; upload those through the platform's own site.
 
 Reflection voiceover uses browser speech synthesis for preview only; exported reflections use a 15-second calm tone. It does not silently claim to include synthesized narration.
 

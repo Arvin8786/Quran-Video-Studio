@@ -18,6 +18,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - name: Check curated scenes
+        continue-on-error: true
+        run: node scripts/check-backgrounds.mjs
       - run: npm run test:browser
         env:
           CHROME_BIN: google-chrome

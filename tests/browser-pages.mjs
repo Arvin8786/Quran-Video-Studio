@@ -11,12 +11,14 @@ const root=path.resolve(import.meta.dirname,'..');
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'quran-pages-'));
 const prefix='/Quran-Video-Studio/';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-let server,service,chrome,socket;
+let server,service,chrome,socket;const timings=[];
 async function until(check,message,timeout=20000){const end=Date.now()+timeout;while(Date.now()<end){if(await check())return;await delay(100);}throw new Error(message);}
 async function listen(server){await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));return `http://127.0.0.1:${server.address().port}`;}
 try{
  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','sine=frequency=440:duration=0.6','-c:a','libmp3lame',path.join(temporary,'audio.mp3')]);
  const audio=fs.readFileSync(path.join(temporary,'audio.mp3'));
+ execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','testsrc2=size=640x360:rate=30:duration=4','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',path.join(temporary,'scene.mp4')]);
+ const scene=fs.readFileSync(path.join(temporary,'scene.mp4'));const sceneRequests=[];
  const apiRequests=[];
  server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost');
@@ -47,6 +49,8 @@ try{
    else if(url.hostname==='www.googleapis.com'&&url.pathname==='/youtube/v3/channels'){googleRequests.push('channel:'+header('authorization'));response=fulfill(requestId,JSON.stringify({items:[{id:'UC-fixture',snippet:{title:'Fixture Channel',customUrl:'@fixture'}}]}),'application/json');}
    else if(url.hostname==='www.googleapis.com'&&url.pathname==='/upload/youtube/v3/videos'&&url.searchParams.get('uploadType')==='resumable'){googleRequests.push('start:'+header('x-upload-content-length'));response=send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Access-Control-Allow-Origin',value:'*'},{name:'Access-Control-Expose-Headers',value:'Location'},{name:'Location',value:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=fixture'}],body:''});}
    else if(url.hostname==='www.googleapis.com'&&url.searchParams.get('upload_id')==='fixture'){googleRequests.push('upload:'+request.method);response=fulfill(requestId,JSON.stringify({id:'fixture-video',status:{privacyStatus:'public'}}),'application/json');}
+   else if(url.hostname==='videos.pexels.com'){sceneRequests.push('pexels');response=send('Fetch.failRequest',{requestId,errorReason:'ConnectionRefused'});}
+   else if(url.hostname==='assets.mixkit.co'&&url.pathname.endsWith('.mp4')){sceneRequests.push('mixkit');response=fulfill(requestId,scene,'video/mp4');}
    else if(url.hostname==='everyayah.com'){audioUrls.add(url.pathname);response=fulfill(requestId,audio,'audio/mpeg');}
    else if(url.hostname==='fonts.googleapis.com')response=fulfill(requestId,'','text/css');
    else if(url.protocol==='https:')response=send('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'});
@@ -73,15 +77,36 @@ try{
  await click('Full Surahs');await until(()=>contains('Ready: Al-Fatihah'),'Complete Surah did not load');
  assert.equal(await evaluate("document.querySelector('[aria-label=\"Choose a Surah\"]').options.length"),115);
  assert.equal(await contains('7 verses'),true);
- await evaluate("window.__recordedVerses=[];new MutationObserver(()=>{const match=document.querySelector('.render-overlay strong')?.textContent.match(/Recording verse (\\d+) of 7/);if(match&&!window.__recordedVerses.includes(Number(match[1])))window.__recordedVerses.push(Number(match[1]));}).observe(document.body,{childList:true,subtree:true,characterData:true});");
- await click('Export video');await until(()=>contains('Full video ready'),'Full recording did not finish',45000);
- await until(()=>fs.readdirSync(temporary).some(name=>name.includes('_Full_1080p.')&&!name.endsWith('.crdownload')),'Complete video was not downloaded');
- const file=fs.readdirSync(temporary).find(name=>name.includes('_Full_1080p.')&&!name.endsWith('.crdownload'));
- const media=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',path.join(temporary,file)]));
- const video=media.streams.find(stream=>stream.codec_type==='video'),sound=media.streams.find(stream=>stream.codec_type==='audio');
+ await evaluate("window.__recordedVerses=[];new MutationObserver(()=>{const match=document.querySelector('.render-overlay strong')?.textContent.match(/(?:Recording|Creating) verse (\\d+) of 7/);if(match&&!window.__recordedVerses.includes(Number(match[1])))window.__recordedVerses.push(Number(match[1]));}).observe(document.body,{childList:true,subtree:true,characterData:true});");
+ const exported=new Set();let lastFile;
+ const newExport=async(pattern,timeout=60000)=>{let found;await until(()=>{found=fs.readdirSync(temporary).find(name=>pattern.test(name)&&!name.endsWith('.crdownload')&&!exported.has(name));return !!found;},'Complete video was not downloaded',timeout);exported.add(found);lastFile=path.join(temporary,found);return lastFile;};
+ const inspect=file=>{const media=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',file]));return {media,video:media.streams.find(stream=>stream.codec_type==='video'),sound:media.streams.find(stream=>stream.codec_type==='audio')};};
+ const exportAndWait=async(timeout=60000)=>{await evaluate('window.__lastExport=null');await click('Export video');await until(()=>evaluate('!!window.__lastExport'),'Export did not finish',timeout);return evaluate('window.__lastExport');};
+
+ // Before: the old real-time recorder, kept as the fallback.
+ await evaluate("localStorage.setItem('proease_export_engine','recorder')");
+ const before=await exportAndWait();assert.equal(before.fast,false);await until(()=>contains('video ready in'),'Recorded export did not finish');
+ const recorded=inspect(await newExport(/_Full_1080p\./));assert.ok(Number(recorded.media.format.duration)>=4.15,'Recorded seven-verse video was cut short');
+ assert.deepEqual(await evaluate('window.__recordedVerses'),[1,2,3,4,5,6,7]);
+ await evaluate("localStorage.removeItem('proease_export_engine');window.__recordedVerses=[]");
+ // After: the faster-than-real-time renderer.
+ const support=await evaluate("new Promise(resolve=>{const read=()=>{const select=document.querySelector('[aria-label=\"Export size\"]');if(select)resolve([...select.options].map(option=>[option.value,!option.disabled]));else setTimeout(read,100);};read();})");
+ const after=await exportAndWait();assert.equal(after.fast,true,'The fast renderer was not used in Chrome');
+ await until(()=>contains('video ready in'),'Full export did not finish');
+ const file=await newExport(/_Full_1080p\./);const {media,video,sound}=inspect(file);
  assert.equal(video.width,1920);assert.equal(video.height,1080);assert.ok(sound,'Recitation audio is missing');
  assert.ok(Number(media.format.duration)>=4.15,`Full seven-verse audio was cut short: ${media.format.duration}s`);
- assert.deepEqual(await evaluate('window.__recordedVerses'),[1,2,3,4,5,6,7]);
+ const verses=await evaluate('window.__recordedVerses');assert.ok(verses.length&&verses.at(-1)===7&&verses.every((value,index)=>!index||value>verses[index-1]),`Verse progress was wrong: ${verses}`);
+ timings.push(`Surah Al-Fatihah 1080p: ${before.seconds.toFixed(1)}s recorded, ${after.seconds.toFixed(1)}s fast (${(before.seconds/after.seconds).toFixed(1)}x)`);
+ // Higher sizes where this browser can encode them.
+ for(const [size,width,height] of [['1440p',2560,1440],['2160p',3840,2160]]){
+  if(!support.find(([value,available])=>value===size&&available)){timings.push(`${size}: not supported by this browser`);continue;}
+  await evaluate(`(()=>{const select=document.querySelector('[aria-label="Export size"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'${size}');select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  const result=await exportAndWait(180000);assert.equal(result.size,size);
+  const higher=inspect(await newExport(new RegExp(`_Full_${size}\\.`),60000));assert.equal(higher.video.width,width);assert.equal(higher.video.height,height);assert.ok(higher.sound);
+  timings.push(`Surah Al-Fatihah ${size}: ${result.seconds.toFixed(1)}s fast, ${(result.bytes/1048576).toFixed(1)} MB`);
+ }
+ await evaluate(`(()=>{const select=document.querySelector('[aria-label="Export size"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'1080p');select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
  assert.equal(audioUrls.size>=7,true);assert.deepEqual(apiRequests,[],'The static build tried to use a nonexistent Pages API');
  assert.equal(await evaluate("!!document.querySelector('[aria-label=\"Download full video\"]')"),true);
  // Publish to YouTube from the static page, with no server, through Google's browser sign-in.
@@ -89,14 +114,27 @@ try{
  await setInput('Google OAuth client ID','fixture-client.apps.googleusercontent.com');await click('Sign in with Google');
  await until(()=>contains('YouTube connected: Fixture Channel'),'Direct YouTube sign-in did not connect');
  await click('Publish video');await until(()=>contains('Uploaded to YouTube'),'Direct YouTube upload did not finish');
- assert.deepEqual(googleRequests.filter(item=>!item.startsWith('signin')),['channel:Bearer fixture-google-token',`start:${fs.statSync(path.join(temporary,file)).size}`,'upload:PUT']);
+ assert.deepEqual(googleRequests.filter(item=>!item.startsWith('signin')),['channel:Bearer fixture-google-token',`start:${fs.statSync(lastFile).size}`,'upload:PUT']);
  await click('Done');assert.deepEqual(apiRequests,[],'Direct YouTube publishing used a server API');
  const screenshot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/quran-pages-desktop.png',Buffer.from(screenshot.data,'base64'));
  // A cancelled recording must never expose a new, incomplete download.
- await click('Export video');await until(()=>contains('Recording verse'),'Second recording did not start');await click('Cancel export');
- await until(()=>contains('Video processing cancelled.'),'Recording cancellation did not settle');
+ // Nature: the Pexels scene fails here, so its Mixkit backup must load; then compare a one-minute export.
+ await click('Nature Loop');await click('Scenery');
+ await until(()=>evaluate("document.querySelector('video')?.readyState>=2&&document.querySelector('video').src.includes('mixkit')"),'The backup scene did not load after the first source failed');
+ assert.ok(sceneRequests.includes('pexels')&&sceneRequests.includes('mixkit'));
+ await click('Content');
+ const setLength=seconds=>evaluate(`(()=>{const select=document.querySelector('[aria-label="Nature video length"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'${seconds}');select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ await setLength(60);
+ await evaluate("localStorage.setItem('proease_export_engine','recorder')");const natureBefore=await exportAndWait(150000);await evaluate("localStorage.removeItem('proease_export_engine')");assert.equal(natureBefore.fast,false);await newExport(/_nature_.*_Full_1080p\./);
+ const natureAfter=await exportAndWait(150000);assert.equal(natureAfter.fast,true);
+ const natureFile=inspect(await newExport(/_nature_.*_Full_1080p\./));assert.ok(Number(natureFile.media.format.duration)>=59.5,`Nature video was cut short: ${natureFile.media.format.duration}s`);assert.ok(natureFile.sound,'Nature sound is missing');
+ timings.push(`One-minute nature video 1080p: ${natureBefore.seconds.toFixed(1)}s recorded, ${natureAfter.seconds.toFixed(1)}s fast (${(natureBefore.seconds/natureAfter.seconds).toFixed(1)}x)`);
+ // A cancelled export must never expose a new, incomplete download.
+ await setLength(3600);const downloads=new Set(fs.readdirSync(temporary));
+ await click('Export video');await until(()=>evaluate("!!document.querySelector('.render-overlay')"),'Long export did not start');await delay(1500);await click('Cancel export');
+ await until(()=>contains('Video processing cancelled.'),'Export cancellation did not settle');
  assert.equal(await evaluate("!!document.querySelector('[aria-label=\"Download full video\"]')"),false);
- assert.equal(fs.readdirSync(temporary).filter(name=>name.includes('_Full_1080p.')).length,1);
+ await delay(500);const extra=fs.readdirSync(temporary).filter(name=>!downloads.has(name));assert.deepEqual(extra,[],`A cancelled export left a file. Status: ${await evaluate("document.querySelector('.preview-status')?.innerText")}`);
  // Connect a separate local service through the same cross-origin interface used on Pages.
  let serviceCalls=0;
  service=http.createServer((req,res)=>{
@@ -113,7 +151,12 @@ try{
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(150);
  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'Static mobile interface overflows');
  assert.deepEqual(errors,[],'Uncaught browser errors');
- console.log(`GitHub Pages checks passed: 114 bundled Surahs, all seven recorded verses, ${Number(media.format.duration).toFixed(2)}s complete ${path.extname(file)} video/audio, cancellation, cross-origin service/key setup and mobile layout.`);
+ for(const line of timings)console.log(`::notice title=Export timing::${line}`);
+ console.log(`GitHub Pages checks passed: 114 bundled Surahs, all seven verses, ${Number(media.format.duration).toFixed(2)}s complete ${path.extname(file)} video/audio, ${timings.join('; ')}, cancellation, cross-origin service/key setup and mobile layout.`);
+}catch(error){
+ console.log(`::error title=Pages test::${String(error?.stack||error).replace(/\r?\n/g,'%0A').slice(0,3000)}`);
+ for(const line of timings)console.log(`::notice title=Export timing::${line}`);
+ throw error;
 }finally{
  socket?.close();server?.closeAllConnections();server?.close();service?.closeAllConnections();service?.close();if(chrome)try{process.kill(-chrome.pid,'SIGTERM');}catch{}
  await delay(250);fs.rmSync(temporary,{recursive:true,force:true});

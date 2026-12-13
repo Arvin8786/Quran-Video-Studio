@@ -582,7 +582,7 @@ const NATURE_SOUNDS: Record<string, [string, string]> = {
   silent: ['anullsrc=r=44100:cl=stereo', ''],
 };
 const MAX_NATURE_SECONDS = 3600;
-const SCENERY_URL = /^https:\/\/(?:[a-z0-9-]+\.)*(?:pexels\.com|vimeo\.com|vimeocdn\.com)\/[^\s]*$/i;
+const SCENERY_URL = /^https:\/\/(?:[a-z0-9-]+\.)*(?:pexels\.com|vimeo\.com|vimeocdn\.com|mixkit\.co|pixabay\.com|coverr\.co)\/[^\s]*$/i;
 
 app.post('/api/render-video', async (req: Request, res: Response) => {
   const {

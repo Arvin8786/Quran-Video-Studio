@@ -40,8 +40,10 @@ export function loadGoogleSignIn() {
 }
 
 /** Returns a YouTube access token. Tokens last about an hour; afterwards Google shows a quick sign-in popup. */
-export async function youtubeToken({ consent = false } = {}) {
+export async function youtubeToken({ consent = false, interactive = true } = {}) {
   if (!consent) { const cached = storedToken(); if (cached) return cached; }
+  // Browsers block sign-in popups that do not come from a tap, so automatic posts never try to open one.
+  if (!interactive) throw Object.assign(new Error('YouTube needs you to sign in again. Press Publish to sign in and post this video.'), { signInRequired: true });
   const clientId = googleClientId();
   if (!clientId) throw Object.assign(new Error('Add your Google OAuth client ID to connect YouTube.'), { setupRequired: true });
   await loadGoogleSignIn();
@@ -88,8 +90,8 @@ export function disconnectYoutube() {
 }
 
 /** Uploads the complete file with YouTube's resumable upload. No size limit beyond YouTube's own. */
-export async function uploadToYoutube({ file, metadata, privacy = 'public', onProgress = () => {}, signal }) {
-  const token = await youtubeToken();
+export async function uploadToYoutube({ file, metadata, privacy = 'public', onProgress = () => {}, signal, interactive = true }) {
+  const token = await youtubeToken({ interactive });
   const tags = metadata.hashtags.map(tag => tag.replace(/^#/, '')).filter(Boolean).slice(0, 30);
   const description = `${metadata.description}\n\n${metadata.hashtags.join(' ')}`.trim().slice(0, 5000);
   const { response } = await youtubeJson('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', token, {

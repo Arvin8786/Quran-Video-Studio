@@ -54,3 +54,11 @@ test('Disconnecting forgets the channel and sign-in on this device',async()=>{
  const yt=await module_;setup();yt.saveGoogleClientId('123-abc.apps.googleusercontent.com');await yt.connectYoutube();
  yt.disconnectYoutube();assert.equal(yt.youtubeProfile(),null);assert.equal(sessionStorage.getItem('proease_youtube_token'),null);
 });
+
+test('An automatic post never opens a sign-in popup; it asks the user to press Publish',async()=>{
+ const yt=await module_;const calls=setup();yt.saveGoogleClientId('123-abc.apps.googleusercontent.com');
+ await yt.connectYoutube();sessionStorage.removeItem('proease_youtube_token');const before=calls.consents.length;
+ await assert.rejects(yt.uploadToYoutube({file,metadata,interactive:false}),error=>error.signInRequired&&/Press Publish/.test(error.message));
+ assert.equal(calls.consents.length,before,'A popup was requested without a tap');assert.equal(calls.put,null);
+ const result=await yt.uploadToYoutube({file,metadata});assert.equal(result.id,'video-1');
+});
