@@ -1,4 +1,4 @@
-name: Check Quran Studio
+name: Check Quran Video Studio
 on:
   pull_request:
   push:
@@ -24,3 +24,12 @@ jobs:
       - run: npm run test:pages
         env:
           CHROME_BIN: google-chrome
+      - name: Upload interface screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-screenshots
+          path: |
+            /tmp/studio-*.png
+            /tmp/quran-pages-desktop.png
+          if-no-files-found: ignore
