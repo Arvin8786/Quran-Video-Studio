@@ -130,11 +130,11 @@ try{
  const natureFile=inspect(await newExport(/_nature_.*_Full_1080p\./));assert.ok(Number(natureFile.media.format.duration)>=59.5,`Nature video was cut short: ${natureFile.media.format.duration}s`);assert.ok(natureFile.sound,'Nature sound is missing');
  timings.push(`One-minute nature video 1080p: ${natureBefore.seconds.toFixed(1)}s recorded, ${natureAfter.seconds.toFixed(1)}s fast (${(natureBefore.seconds/natureAfter.seconds).toFixed(1)}x)`);
  // A cancelled export must never expose a new, incomplete download.
- await setLength(3600);const downloads=fs.readdirSync(temporary).length;
+ await setLength(3600);const downloads=new Set(fs.readdirSync(temporary));
  await click('Export video');await until(()=>evaluate("!!document.querySelector('.render-overlay')"),'Long export did not start');await delay(1500);await click('Cancel export');
  await until(()=>contains('Video processing cancelled.'),'Export cancellation did not settle');
  assert.equal(await evaluate("!!document.querySelector('[aria-label=\"Download full video\"]')"),false);
- await delay(500);assert.equal(fs.readdirSync(temporary).length,downloads,'A cancelled export left a file');
+ await delay(500);const extra=fs.readdirSync(temporary).filter(name=>!downloads.has(name));assert.deepEqual(extra,[],`A cancelled export left a file. Status: ${await evaluate("document.querySelector('.preview-status')?.innerText")}`);
  // Connect a separate local service through the same cross-origin interface used on Pages.
  let serviceCalls=0;
  service=http.createServer((req,res)=>{

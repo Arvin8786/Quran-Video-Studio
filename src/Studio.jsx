@@ -1725,7 +1725,7 @@ export default function App() {
               setStatusText(fraction>0.05&&fraction<1?`${text} · about ${formatClock(elapsed/fraction-elapsed)} left`:text);}});
         }catch(error){
           // A browser that cannot finish the fast export still gets its video, recorded in real time at 1080p.
-          if(error.name==='AbortError')throw error;
+          if(error.name==='AbortError'||controller.signal.aborted)throw controller.signal.aborted?new DOMException('Cancelled','AbortError'):error;
           console.warn('Fast export failed, recording instead.',error);
           setStatusText('Fast export is not available for this video here. Recording it in real time instead.');usedSize='1080p';blob=await record();
         }
