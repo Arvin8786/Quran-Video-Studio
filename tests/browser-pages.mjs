@@ -85,14 +85,14 @@ try{
 
  // Before: the old real-time recorder, kept as the fallback.
  await evaluate("localStorage.setItem('proease_export_engine','recorder')");
- const before=await exportAndWait();assert.equal(before.fast,false);await until(()=>contains('Full video ready'),'Recorded export did not finish');
+ const before=await exportAndWait();assert.equal(before.fast,false);await until(()=>contains('video ready in'),'Recorded export did not finish');
  const recorded=inspect(await newExport(/_Full_1080p\./));assert.ok(Number(recorded.media.format.duration)>=4.15,'Recorded seven-verse video was cut short');
  assert.deepEqual(await evaluate('window.__recordedVerses'),[1,2,3,4,5,6,7]);
  await evaluate("localStorage.removeItem('proease_export_engine');window.__recordedVerses=[]");
  // After: the faster-than-real-time renderer.
  const support=await evaluate("new Promise(resolve=>{const read=()=>{const select=document.querySelector('[aria-label=\"Export size\"]');if(select)resolve([...select.options].map(option=>[option.value,!option.disabled]));else setTimeout(read,100);};read();})");
  const after=await exportAndWait();assert.equal(after.fast,true,'The fast renderer was not used in Chrome');
- await until(()=>contains('Full video ready'),'Full export did not finish');
+ await until(()=>contains('video ready in'),'Full export did not finish');
  const file=await newExport(/_Full_1080p\./);const {media,video,sound}=inspect(file);
  assert.equal(video.width,1920);assert.equal(video.height,1080);assert.ok(sound,'Recitation audio is missing');
  assert.ok(Number(media.format.duration)>=4.15,`Full seven-verse audio was cut short: ${media.format.duration}s`);
