@@ -125,7 +125,7 @@ try{
  await click('Content');
  const setLength=seconds=>evaluate(`(()=>{const select=document.querySelector('[aria-label="Nature video length"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'${seconds}');select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
  await setLength(60);
- await evaluate("localStorage.setItem('proease_export_engine','recorder')");const natureBefore=await exportAndWait(150000);await evaluate("localStorage.removeItem('proease_export_engine')");
+ await evaluate("localStorage.setItem('proease_export_engine','recorder')");const natureBefore=await exportAndWait(150000);await evaluate("localStorage.removeItem('proease_export_engine')");assert.equal(natureBefore.fast,false);await newExport(/_nature_.*_Full_1080p\./);
  const natureAfter=await exportAndWait(150000);assert.equal(natureAfter.fast,true);
  const natureFile=inspect(await newExport(/_nature_.*_Full_1080p\./));assert.ok(Number(natureFile.media.format.duration)>=59.5,`Nature video was cut short: ${natureFile.media.format.duration}s`);assert.ok(natureFile.sound,'Nature sound is missing');
  timings.push(`One-minute nature video 1080p: ${natureBefore.seconds.toFixed(1)}s recorded, ${natureAfter.seconds.toFixed(1)}s fast (${(natureBefore.seconds/natureAfter.seconds).toFixed(1)}x)`);
