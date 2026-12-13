@@ -441,12 +441,12 @@ function generateCaptionsKit({ mode, platform, titleStyle, selectedSurah, select
     title = titleStyle === 'emotional'
       ? `Peaceful Nature Scenery 🌿 Calming Mind Relaxation, Deep Sleep & Stress Relief`
       : titleStyle === 'seo'
-      ? `Scenic Nature Video | 720p HD Pure Landscape Loop for Meditation & Study`
+      ? `Scenic Nature Video | 1080p Full HD Pure Nature Loop for Meditation & Study`
       : `Play this peaceful nature video to calm your mind & sleep peacefully 🌊`;
 
     creditsFormatted = `🌿 SOUNDSCAPE & VISUAL ATTRIBUTION:
 • Visual Scenery: 100% Royalty-Free Cinematic Nature Loop (Pexels / Licensed)
-• Format: 1280x720 HD (16:9 Landscape MP4)
+• Format: 1080p Full HD video
 • Purpose: Pure Mind Relaxation, Peaceful Environment, Sleep & Meditation`;
 
     hashtags = ['#NatureLoop', '#MindRelaxation', '#PeacefulEnvironment', '#RelaxingNature', '#DeepSleep', '#NatureSounds', '#Meditation', '#StressRelief'];
@@ -457,7 +457,7 @@ function generateCaptionsKit({ mode, platform, titleStyle, selectedSurah, select
 Immerse yourself in clean, uninterrupted natural scenery. This pure video loop is crafted to create a serene environment—perfect for relaxing after a long day, deep restorative sleep, stress relief, reading, or quiet focus.
 
 ✨ VIDEO HIGHLIGHTS:
-• Format: 1280x720 HD MP4 Landscape
+• Format: 1080p Full HD video
 • Visuals: Uninterrupted natural scenery
 • Usage: Relaxation, Deep Sleep, Insomnia Relief, Meditation, Study
 
@@ -507,7 +507,7 @@ ${hashtags.join(' ')}`;
 • Riwayah: ${reciterMeta.riwayah}
 • Style: ${reciterMeta.style}
 • Audio Courtesy: EveryAyah Public Recitation Archive
-• Video Production: ProEase Quran Video Studio (720p HD MP4)`;
+• Video Production: Quran Video Studio by ProEase Labs (1080p Full HD)`;
 
     hashtags = [
       '#QuranReminder',
@@ -559,9 +559,9 @@ ${hashtags.slice(0, 8).join(' ')}`;
     const reciterTag = reciterMeta.name.replace(/Sheikh\s*/i, '').replace(/[^a-zA-Z]/g, '');
 
     if (titleStyle === 'emotional') {
-      title = `Heart-Melting Surah ${surah.englishName} Full Recitation | ${reciterMeta.name} 720p HD | Beautiful Quran For Soul 🕊️`;
+      title = `Heart-Melting Surah ${surah.englishName} Full Recitation | ${reciterMeta.name} 1080p HD | Beautiful Quran For Soul 🕊️`;
     } else if (titleStyle === 'seo') {
-      title = `Surah ${surah.englishName} Full (${surah.englishNameTranslation || ''}) - ${reciterMeta.name} | 720p HD Crystal Audio & English Translation`;
+      title = `Surah ${surah.englishName} Full (${surah.englishNameTranslation || ''}) - ${reciterMeta.name} | 1080p HD Crystal Audio & English Translation`;
     } else {
       title = `Listen To Surah ${surah.englishName} Before Sleeping... Pure Peace & Protection ✨ | ${reciterMeta.name}`;
     }
@@ -605,11 +605,11 @@ Listen to the complete recitation of Surah ${surah.englishName} recited with imm
 ${creditsFormatted}
 
 🎬 VIDEO PRODUCTION & TECHNICAL SPECS:
-• Studio: ProEase Quran Video Studio
-• Video Quality: 1280x720 HD MP4 (16:9 Landscape Format)
+• Studio: Quran Video Studio by ProEase Labs
+• Video Quality: 1080p Full HD
 • Audio: High-Fidelity Synchronized Audio
 • Visuals: Cinematic Royalty-Free Nature Background Loop (Pexels / Licensed)
-• Overlay: Uthmani Script Typography with English Sahih Translation
+• Overlay: Uthmani script with transliteration and English translation
 
 🤲 SPIRITUAL REMINDER & HADITH:
 The Messenger of Allah ﷺ said: "Whoever recites a letter from the Book of Allah, he will receive one good deed as ten good deeds like it." (Sunan at-Tirmidhi)

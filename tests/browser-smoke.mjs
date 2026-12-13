@@ -113,7 +113,7 @@ try {
   const click = text => evaluate(`(()=>{const buttons=[...document.querySelectorAll('button')];const button=buttons.find(b=>b.getAttribute('aria-label')===${JSON.stringify(text)})||buttons.find(b=>b.textContent.trim().toLowerCase()===${JSON.stringify(text.toLowerCase())})||buttons.find(b=>b.textContent.includes(${JSON.stringify(text)}));if(!button)throw new Error('Button not found: '+${JSON.stringify(text)});if(button.disabled)throw new Error('Button disabled: '+${JSON.stringify(text)});button.scrollIntoView({block:'nearest'});button.click();})()`);
   const setInput=(label,value)=>evaluate(`(()=>{const input=document.querySelector('[aria-label='+${JSON.stringify(JSON.stringify(label))}+']');if(!input)throw new Error('Input not found');Object.getOwnPropertyDescriptor(input.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   const autoPost = value => evaluate(`(()=>{const input=document.querySelector('[aria-label="Automatically auto-post after export"]');if(input.checked!==${value})input.click();return input.checked;})()`);
-  async function capture(name){await evaluate('window.scrollTo(0,0)');const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/'+name,Buffer.from(shot.data,'base64'));}
+  async function capture(name,full=false){await evaluate('window.scrollTo(0,0)');const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:full});fs.writeFileSync('/tmp/'+name,Buffer.from(shot.data,'base64'));}
   const textContains = text => evaluate(`(document.body?.innerText || '').includes(${JSON.stringify(text)})`);
   await send('Runtime.enable'); await send('Page.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: temporary });
@@ -122,9 +122,9 @@ try {
   await send('Page.navigate', { url: appUrl });
   await until(() => textContains('Ready: THE REALITY OF DEATH'), 'Initial lesson did not load');
   await evaluate(`(()=>{const input=document.querySelector('[aria-label="Render engine"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(input,'service');input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-  assert.equal(await evaluate("getComputedStyle(document.querySelector('.export-action')).backgroundColor"),'rgb(36, 78, 61)');
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.export-action')).backgroundColor"),'rgb(214, 178, 94)');
   assert.equal(await evaluate("[...document.querySelectorAll('.channel-row small')].every(node=>node.textContent==='Not connected')"),true);
-  await capture('proease-studio-desktop.png');
+  await capture('studio-desktop.png');await capture('studio-desktop-full.png',true);
   await evaluate("window.postMessage({type:'OAUTH_AUTH_SUCCESS',provider:'youtube',session:{accountName:'Forged account'}},location.origin)");
   await delay(100);assert.equal(await textContains('Forged account'),false);
   await setInput('Search lessons','no-matching-lesson');await until(()=>textContains('No lessons match'), 'Lesson search did not filter');await setInput('Search lessons','');
@@ -138,9 +138,10 @@ try {
   await until(()=>textContains('Ready: THE REALITY OF DEATH'),'Reciter did not change');await click('Preview Recitation');await until(()=>textContains('Could not load recitation audio'),'Failed audio left playback stuck');failAudio=false;
   await click('Social Accounts');await click('Connect account');await click('Verify & connect');await until(()=>textContains('Enter a valid OAuth access token'),'Empty token accepted');assert.equal(fs.existsSync(path.join(dataDir,'social_sessions.json')),false);
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});await until(()=>evaluate("!document.querySelector('[role=dialog]')"),'Escape did not close dialog');
+  await send('Emulation.setDeviceMetricsOverride',{width:1024,height:900,deviceScaleFactor:1,mobile:false});await delay(150);assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,'Tablet page overflows');await capture('studio-tablet.png');
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
-  await evaluate('window.scrollTo(0,0)');await delay(100);assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,'Mobile page overflows');await capture('proease-studio-mobile.png');
-  await click('Open navigation');await click('Publishing history');await until(()=>textContains('Your next story starts here.'),'Empty history did not load');await click('Create a video');
+  await evaluate('window.scrollTo(0,0)');await delay(100);assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,'Mobile page overflows');await capture('studio-mobile.png');await capture('studio-mobile-full.png',true);
+  await click('Open navigation');await delay(300);await capture('studio-mobile-menu.png');await click('Publishing history');await until(()=>textContains('Your next story starts here.'),'Empty history did not load');await click('Create a video');
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
   await click('P.T.P Reflection');await click('Scenery');await click('Upload');
   async function upload(selector,name){const {root}=await send('DOM.getDocument');const {nodeId}=await send('DOM.querySelector',{nodeId:root.nodeId,selector});assert.ok(nodeId,selector);await send('DOM.setFileInputFiles',{nodeId,files:[path.join(temporary,name)]});}
