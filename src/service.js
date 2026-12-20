@@ -1,4 +1,6 @@
 const build = import.meta.env || {};
+/** Direct posting to social accounts is switched off for now. Build with VITE_DIRECT_POSTING=true to bring it back; nothing else changes. */
+export const DIRECT_POSTING = build.VITE_DIRECT_POSTING === 'true';
 export const assetUrl = path => `${build.BASE_URL || '/'}${path.replace(/^\//,'')}`;
 export function normalizeServiceUrl(base) {
   const value=base.trim();
