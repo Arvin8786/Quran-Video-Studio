@@ -2,14 +2,15 @@ services:
   - type: web
     name: quran-studio-publishing
     runtime: docker
-    plan: starter
+    # Free plan: no cost. It sleeps after about 15 idle minutes and wakes on the next request (up to a minute).
+    # It has no permanent disk, so connections are kept as an encrypted copy in your browser and restored
+    # automatically after a restart. For an always-on server, change plan to starter and add a disk at /data.
+    plan: free
     healthCheckPath: /api/health
-    disk:
-      name: studio-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: STUDIO_ACCESS_KEY
+        generateValue: true
+      - key: STUDIO_SESSION_KEY
         generateValue: true
       - key: STUDIO_ALLOWED_ORIGINS
         value: https://arvin8786.github.io

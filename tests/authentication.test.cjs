@@ -6,15 +6,18 @@ const { randomBytes, timingSafeEqual } = require('node:crypto');
 const { transformSync } = require('esbuild');
 const source = fs.readFileSync(new URL('../server.ts', `file://${__filename}`), 'utf8');
 const code = transformSync(source.slice(source.indexOf('function publicSession'), source.indexOf('// Disconnect Session Endpoint')), { loader: 'ts' }).code;
-function harness(fetchMock = () => { throw new Error('Network not expected'); }, env = {}) {
+let createVault;
+test.before(async () => { ({ createVault } = await import('../server/vault.js')); });
+function harness(fetchMock = () => { throw new Error('Network not expected'); }, env = {}, initial) {
   const routes = new Map(), saves = [];
-  const sessions = { youtube: { id: 'youtube', connected: false, accessToken: 'private-access', refreshToken: 'private-refresh' }, facebook: { id: 'facebook', connected: false } };
+  const sessions = initial || { youtube: { id: 'youtube', connected: false, accessToken: 'private-access', refreshToken: 'private-refresh' }, facebook: { id: 'facebook', connected: false } };
   vm.runInNewContext(code, {
     app: { get(path, handler) { routes.set(Array.isArray(path) ? path[0] : path, handler); }, post(path, handler) { routes.set(path, handler); } },
     randomBytes, timingSafeEqual, Buffer, URL, URLSearchParams, AbortSignal, Date,
     process: { env: { GOOGLE_CLIENT_ID: 'client-id', GOOGLE_CLIENT_SECRET: 'client-secret', ...env } },
     getCallbackUrl: () => 'https://studio.example/auth/callback', fetch: fetchMock,
     readSessions: () => structuredClone(sessions), writeSessions: value => { saves.push(value); Object.assign(sessions, structuredClone(value)); }, structuredClone,
+    vault: createVault(env.STUDIO_ACCESS_KEY || '', ['youtube', 'facebook', 'instagram', 'tiktok']),
   });
   async function call(path, req = {}) {
     let status = 200, result, cookie, redirect;
@@ -143,4 +146,26 @@ test('A pasted YouTube token warns that it will stop working', async () => {
   const h = harness(() => Response.json({ items: [{ id: 'channel123', snippet: { title: 'Real channel' } }] }));
   const { result } = await h.call('/api/auth/save-token', { body: { provider: 'youtube', accessToken: 'a-real-token-123' } });
   assert.match(result.message, /stops working within an hour.*OAuth sign-in/);
+});
+
+test('A restarted free server gets its connections back from the browser, and only from a vault it sealed', async () => {
+  const connected = { youtube: { id: 'youtube', connected: true, accountName: 'Quran Channel', accessToken: 'private-access', refreshToken: 'private-refresh' }, facebook: { id: 'facebook', connected: false } };
+  const before = harness(undefined, { STUDIO_ACCESS_KEY: 'studio-secret' }, connected);
+  const { result: status } = await before.call('/api/auth/status');
+  assert.ok(status.vault, 'Connected sessions should come with an encrypted vault');
+  assert.doesNotMatch(status.vault, /private-access|private-refresh|Quran Channel/);
+  assert.doesNotMatch(JSON.stringify(status.sessions), /private-access|private-refresh/);
+  // After a restart the disk is empty; the browser sends the vault back.
+  const after = harness(undefined, { STUDIO_ACCESS_KEY: 'studio-secret' }, { youtube: { id: 'youtube', connected: false }, facebook: { id: 'facebook', connected: false } });
+  assert.equal((await after.call('/api/auth/restore', { body: { vault: status.vault } })).result.restored, true);
+  assert.equal(after.saves.at(-1).youtube.accessToken, 'private-access');
+  assert.equal((await after.call('/api/auth/status')).result.sessions.youtube.connected, true);
+  // A service that already has connections never lets a vault overwrite them.
+  assert.equal((await after.call('/api/auth/restore', { body: { vault: status.vault } })).result.restored, false);
+  // A different secret, a tampered vault or rubbish cannot restore anything.
+  for (const [secret, value] of [['other-secret', status.vault], ['studio-secret', status.vault.slice(0, -4) + 'AAAA'], ['studio-secret', 'not-a-vault']]) {
+    const fresh = harness(undefined, { STUDIO_ACCESS_KEY: secret }, { youtube: { id: 'youtube', connected: false } });
+    const { status: code } = await fresh.call('/api/auth/restore', { body: { vault: value } });
+    assert.equal(code, 400); assert.equal(fresh.saves.length, 0);
+  }
 });

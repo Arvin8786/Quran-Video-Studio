@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import StudioView from './StudioView.jsx';
-import {apiFetch,apiOrigin,assetUrl,serviceConfig,saveServiceConfig} from './service.js';
+import {apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfig,saveServiceConfig,writeSessionVault} from './service.js';
 import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
 import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,formatClock} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
@@ -750,6 +750,7 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [authStatusInfo, setAuthStatusInfo] = useState({ callbackUrl: '', configuredProviders: {} });
   const [serviceVersion,setServiceVersion]=useState(0);
+  const vaultRestoreTried=useRef(new Set());
   const [serviceState,setServiceState]=useState({connected:false,error:''});
 
   const [publishModalData, setPublishModalData] = useState(null); // Live auto-posting status data
@@ -763,10 +764,24 @@ export default function App() {
       if(profile&&googleClientId())loadGoogleSignIn().catch(()=>{});
       return;}
     const controller=new AbortController();
+    // A free server sleeps when idle and takes up to a minute to wake; say so instead of looking broken.
+    const waking=setTimeout(()=>setServiceState(previous=>previous.connected?previous:{connected:false,error:'',waking:true}),3500);
     apiFetch('/api/auth/status',{signal:controller.signal})
       .then(async res => {const data=await res.json();if(!res.ok)throw new Error(data.error||'Publishing service could not connect.');return data;})
-      .then(data => {
+      .then(async data => {
         if (data && data.sessions) {
+          // Free servers lose their saved connections on restart. Keep the encrypted copy it gives us,
+          // and hand it back once if it comes back empty.
+          const base=serviceConfig().base,stored=readSessionVault(base),anyConnected=Object.values(data.sessions).some(session=>session?.connected);
+          if(data.vault)writeSessionVault(base,data.vault);
+          else if(!anyConnected&&stored&&!vaultRestoreTried.current.has(base)){
+            vaultRestoreTried.current.add(base);
+            try{const response=await apiFetch('/api/auth/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({vault:stored}),signal:controller.signal});
+              const result=await response.json().catch(()=>({}));
+              if(response.ok&&result.restored){setServiceVersion(value=>value+1);return;}
+              if(!response.ok)writeSessionVault(base,'');
+            }catch(error){if(error.name==='AbortError')return;}
+          }
           setServiceState({connected:true,error:''});
           setAuthStatusInfo({
             callbackUrl: data.callbackUrl || '',
@@ -793,8 +808,9 @@ export default function App() {
           }));
         }
       })
-      .catch(error => {if(error.name==='AbortError')return;setServiceState({connected:false,error:error.message});setSocialChannels(previous=>previous.map(channel=>({...channel,connected:false})));});
-    return()=>controller.abort();
+      .catch(error => {if(error.name==='AbortError')return;setServiceState({connected:false,error:error.message});setSocialChannels(previous=>previous.map(channel=>({...channel,connected:false})));})
+      .finally(()=>clearTimeout(waking));
+    return()=>{clearTimeout(waking);controller.abort();};
   }, [serviceVersion]);
 
   // Listen for OAuth Popup PostMessage Completion
@@ -1717,17 +1733,23 @@ export default function App() {
       if(fast){
         const {width,height}=exportDimensions(size,ratio);
         const {renderFastVideo}=await import('./fast-renderer.js');
-        try{
-          blob=await renderFastVideo({width,height,bitrate:exportBitrate(size),verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,
+        const runFast=software=>renderFastVideo({width,height,bitrate:exportBitrate(size),verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,software,
             duration:mode==='nature'?natureDuration:15,sound:currentAmbientSound(),background:background==='gradient'?{kind:'still'}:{kind:'video',url:background},
             drawOverlay:(index,canvas)=>exportDrawRef.current.overlay(index,canvas),drawStill:(index,canvas)=>exportDrawRef.current.still(index,canvas),
             signal:controller.signal,onVerse,onProgress:(fraction,text)=>{setRenderProgress(fraction);const elapsed=(performance.now()-started)/1000;
               setStatusText(fraction>0.05&&fraction<1?`${text} · about ${formatClock(elapsed/fraction-elapsed)} left`:text);}});
-        }catch(error){
-          // A browser that cannot finish the fast export still gets its video, recorded in real time at 1080p.
-          if(error.name==='AbortError'||controller.signal.aborted)throw controller.signal.aborted?new DOMException('Cancelled','AbortError'):error;
-          console.warn('Fast export failed, recording instead.',error);
-          setStatusText('Fast export is not available for this video here. Recording it in real time instead.');usedSize='1080p';blob=await record();
+        const cancelled=error=>error.name==='AbortError'||controller.signal.aborted;
+        try{blob=await runFast(false);}
+        catch(error){
+          if(cancelled(error))throw new DOMException('Cancelled','AbortError');
+          // Some phones' video chips stop partway; the software encoder is slower but still far faster than recording.
+          console.warn('Fast export failed with the hardware encoder; retrying in software.',error);
+          try{if(error.background||error.unsupported)throw error;setStatusText('Retrying the fast export with software encoding…');blob=await runFast(true);}
+          catch(retryError){
+            if(cancelled(retryError))throw new DOMException('Cancelled','AbortError');
+            console.warn('Fast export failed, recording instead.',retryError);
+            setStatusText(`Fast export could not finish (${retryError.message}). Recording in real time instead, so this takes as long as the video.`);usedSize='1080p';blob=await record();
+          }
         }
       }else blob=await record();
       const seconds=(performance.now()-started)/1000;
@@ -2436,6 +2458,8 @@ export default function App() {
       setPublishModalData(previous => previous && ({ ...previous, channels: previous.channels.map(channel => ({ ...channel, status: 'failed', stepMsg: error.message })) }));
     } finally {
       publishInFlightRef.current = false;
+      // Platforms may rotate tokens while posting; refresh so the saved encrypted copy stays current.
+      if (serviceConfig().base) setServiceVersion(value => value + 1);
       setIsPublishing(false);
       setPublishModalData(previous => previous && ({ ...previous, isPublishing: false }));
     }
@@ -2471,6 +2495,8 @@ export default function App() {
         body: JSON.stringify({ provider: channelId })
       });
       if (!response.ok) throw new Error('Disconnect failed.');
+      // Forget the saved copy so a restart cannot bring this account back; the refresh stores a new one.
+      writeSessionVault(serviceConfig().base,'');setServiceVersion(value=>value+1);
     } catch { setAuthError('Could not disconnect the account. Please retry.'); return; }
 
     setSocialChannels(prev => prev.map(c => c.id === channelId ? {

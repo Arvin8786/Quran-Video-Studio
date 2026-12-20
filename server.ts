@@ -1,6 +1,7 @@
 import express, { Request, Response } from 'express';
 import { createPublisher } from './server/publishing.js';
 import {studioAccess} from './server/access.js';
+import { createVault } from './server/vault.js';
 import {getTikTokCreator} from './server/social-video.js';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -138,6 +139,9 @@ function writeSessions(sessions: Record<string, SocialSession>) {
   } finally { fs.rmSync(temporary, { force: true }); }
 }
 
+// Encrypted copy of the connections for hosts without a permanent disk (see server/vault.js).
+const vault = createVault(process.env.STUDIO_SESSION_KEY || process.env.STUDIO_ACCESS_KEY || '', Object.keys(DEFAULT_SESSIONS));
+
 function readHistory(): any[] {
   try {
     if (fs.existsSync(HISTORY_FILE)) {
@@ -197,9 +201,21 @@ async function longLivedMetaToken(token: string): Promise<{ token: string; expir
   return { token, exchanged: false };
 }
 
+app.post('/api/auth/restore', (req: Request, res: Response) => {
+  const current = readSessions();
+  // Never overwrite connections the service already has; the vault only refills an empty, freshly restarted service.
+  if (Object.values(current).some(session => session.connected)) return res.json({ restored: false });
+  const saved = vault.open(req.body?.vault);
+  if (!saved) return res.status(400).json({ error: 'The saved connections could not be opened. Connect your accounts again.' });
+  writeSessions({ ...current, ...saved });
+  res.json({ restored: true });
+});
+
 app.get('/api/auth/status', (req: Request, res: Response) => {
+  const sessions = readSessions();
   res.json({
-    sessions: Object.fromEntries(Object.entries(readSessions()).map(([id, session]) => [id, publicSession(session)])),
+    sessions: Object.fromEntries(Object.entries(sessions).map(([id, session]) => [id, publicSession(session)])),
+    vault: vault.seal(sessions),
     callbackUrl: getCallbackUrl(req),
     configuredProviders: {
       youtube: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),

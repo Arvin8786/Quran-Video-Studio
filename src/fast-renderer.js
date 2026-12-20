@@ -1,7 +1,7 @@
 // Fast export: builds the MP4 frame by frame with WebCodecs instead of recording the live preview.
 // Nothing here waits for real time, so a one-hour video does not take an hour, and the preview is never touched.
-import { ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, EncodedPacket, EncodedVideoPacketSource,
-  Input, Mp4OutputFormat, Output, StreamTarget, getFirstEncodableAudioCodec } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, EncodedPacket, EncodedVideoPacketSource,
+  Input, Mp4OutputFormat, Output, StreamTarget, VideoSampleSink, canEncodeAudio, getFirstEncodableAudioCodec } from 'mediabunny';
 import { pickVideoEncoder } from './browser-renderer.js';
 
 export const FPS = 30;
@@ -37,7 +37,9 @@ class PacketEncoder {
   close() { try { if (this.encoder.state !== 'closed') this.encoder.close(); } catch { /* already closed */ } }
 }
 
-/** Opens a background video and returns an endless, looping stream of frames already fitted to the output size. */
+/** Opens a background video and returns an endless, looping stream of decoded frames plus a cover-crop drawer.
+ * Frames are decoded a few ahead while the previous one encodes, and drawn straight into the export frame
+ * (no intermediate copy), which roughly doubles export speed over moving scenery. */
 async function openBackground(url, width, height, signal) {
   let blob;
   try {
@@ -54,20 +56,43 @@ async function openBackground(url, width, height, signal) {
     if (!track || !(await track.canDecode())) throw new Error('unsupported');
     const first = await track.getFirstTimestamp(), end = await track.computeDuration();
     const loopFrames = Math.max(1, Math.floor((end - first) * FPS));
-    const sink = new CanvasSink(track, { width, height, fit: 'cover', poolSize: 3 });
-    async function* frames() {
-      let last = null;
+    const sink = new VideoSampleSink(track);
+    let last = null;
+    async function* decoded() {
       for (;;) {
         const times = function* () { for (let index = 0; index < loopFrames; index++) yield first + index / FPS; };
-        for await (const wrapped of sink.canvasesAtTimestamps(times())) {
-          if (wrapped) last = wrapped.canvas;
-          if (!last) continue;
-          yield last;
+        let any = false;
+        for await (const sample of sink.samplesAtTimestamps(times())) {
+          if (sample) { any = true; yield sample; } else yield null;
         }
-        if (!last) throw new Error('The background video has no readable frames.');
+        if (!any && !last) throw new Error('The background video has no readable frames.');
       }
     }
-    return { loopFrames, frames: frames(), dispose: () => input.dispose() };
+    // Keep up to LOOKAHEAD decoded frames ready so decoding overlaps encoding.
+    const source = decoded(), ahead = [];
+    const LOOKAHEAD = 4;
+    const fill = () => { while (ahead.length < LOOKAHEAD) ahead.push(source.next()); };
+    async function* frames() {
+      for (;;) {
+        fill();
+        const { value } = await ahead.shift();
+        if (value && value !== last) {
+          // Close each decoded frame once the next one replaces it (the last frame repeats if a moment has none).
+          if (last) try { last.close(); } catch {}
+          last = value;
+        }
+        if (!last) continue;
+        yield last;
+      }
+    }
+    // Cover crop: fill the export frame, trimming the edges of the source like CSS object-fit: cover.
+    const drawCover = (context, sample) => {
+      const sourceWidth = sample.displayWidth, sourceHeight = sample.displayHeight;
+      const scale = Math.max(width / sourceWidth, height / sourceHeight), cropWidth = width / scale, cropHeight = height / scale;
+      sample.draw(context, (sourceWidth - cropWidth) / 2, (sourceHeight - cropHeight) / 2, cropWidth, cropHeight, 0, 0, width, height);
+    };
+    return { loopFrames, frames: frames(), drawCover,
+      dispose: async () => { try { last?.close(); } catch {} for (const pending of ahead) pending.then(({ value }) => { try { value?.close(); } catch {} }, () => {}); input.dispose(); } };
   } catch (error) {
     input.dispose();
     throw Object.assign(new Error(error.message === 'unsupported' || !error.message
@@ -162,10 +187,23 @@ async function createTarget(longVideo) {
  * - drawOverlay(index, canvas): draws the transparent text layer for a verse onto a canvas of the export size.
  * - drawStill(index, canvas): draws a complete frame when there is no background video.
  */
+let aacRegistered = false;
+/** Adds a bundled AAC encoder only when the browser cannot encode audio at all (iPhone Safari), so the fast
+ * export works there too. Browsers with their own encoder keep it: it is several times faster. */
+async function ensureAudioEncoder() {
+  if (aacRegistered) return;
+  if (globalThis.AudioEncoder) {
+    for (const codec of ['aac', 'opus']) if (await canEncodeAudio(codec, { numberOfChannels: 2, sampleRate: SAMPLE_RATE, bitrate: AUDIO_BITRATE }).catch(() => false)) return;
+  }
+  const { registerAacEncoder } = await import('@mediabunny/aac-encoder');
+  registerAacEncoder(); aacRegistered = true;
+}
+
 export async function renderFastVideo({ width, height, bitrate, verses = [], getBuffer, speed = 1, duration = 15, sound = 'drone', background,
-  drawOverlay, drawStill, signal, onVerse = () => {}, onProgress = () => {} }) {
+  drawOverlay, drawStill, signal, software = false, onVerse = () => {}, onProgress = () => {} }) {
   const check = () => { if (signal?.aborted) throw abortError(); };
-  const encoderChoice = await pickVideoEncoder(width, height, bitrate);
+  const encoderChoice = await pickVideoEncoder(width, height, bitrate, globalThis.VideoEncoder, { software });
+  await ensureAudioEncoder();
   if (!encoderChoice) throw Object.assign(new Error(`This browser cannot create ${height > width ? width : height}p video. Choose 1080p.`), { unsupported: true });
   const audioCodec = await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: SAMPLE_RATE, bitrate: AUDIO_BITRATE });
   if (!audioCodec) throw Object.assign(new Error('This browser cannot encode audio for video export.'), { unsupported: true });
@@ -221,7 +259,7 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
         frameIndex++; continue;
       }
       const { value: frame } = await scenery.frames.next();
-      compositeContext.drawImage(frame, 0, 0, width, height);
+      scenery.drawCover(compositeContext, frame);
       compositeContext.drawImage(overlay, 0, 0);
       await encodeFrame(frameIndex / FPS, 1 / FPS, frameIndex % (FPS * 2) === 0);
       frameIndex++;
