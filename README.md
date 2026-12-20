@@ -75,6 +75,10 @@ npm run dev
 
 Set `STUDIO_ACCESS_KEY` in `.env`, then enter that same key in the app's publishing service settings for local account/API access. Browser video creation works without a key. For production: `npm run build` then `NODE_ENV=production npm start`. Docker runs this setup automatically.
 
+### Sign in with Google instead of an access key
+
+Set `OWNER_EMAILS` (your Google address; separate several with commas) on the server and make sure `GOOGLE_CLIENT_ID` is a Google OAuth **Web application** client ID. In Google Cloud, add the Studio's address (for example `https://quran-studio-publishing.onrender.com`) under **Authorized JavaScript origins**. The settings dialog then shows a Google button. Signing in keeps you in for 90 days on that device, and only the listed accounts are accepted. The access key still works as a fallback.
+
 ```sh
 npm run lint          # TypeScript check
 npm test              # Dataset, access, OAuth, providers, failures and real FFmpeg exports
