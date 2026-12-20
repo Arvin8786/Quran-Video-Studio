@@ -98,6 +98,13 @@ try{
  assert.ok(Number(media.format.duration)>=4.15,`Full seven-verse audio was cut short: ${media.format.duration}s`);
  const verses=await evaluate('window.__recordedVerses');assert.ok(verses.length&&verses.at(-1)===7&&verses.every((value,index)=>!index||value>verses[index-1]),`Verse progress was wrong: ${verses}`);
  timings.push(`Surah Al-Fatihah 1080p: ${before.seconds.toFixed(1)}s recorded, ${after.seconds.toFixed(1)}s fast (${(before.seconds/after.seconds).toFixed(1)}x)`);
+ // Browsers without a built-in audio encoder (iPhone Safari) must still get the fast export, with bundled AAC audio.
+ await evaluate('window.__nativeAudioEncoder=window.AudioEncoder;delete window.AudioEncoder;window.__recordedVerses=[]');
+ const noAudioEncoder=await exportAndWait();assert.equal(noAudioEncoder.fast,true,'Without AudioEncoder the export fell back to real-time recording');
+ const bundled=inspect(await newExport(/_Full_1080p\./));assert.equal(bundled.sound?.codec_name,'aac','Bundled AAC audio is missing');
+ assert.ok(Number(bundled.media.format.duration)>=4.15,'Bundled-audio export was cut short');
+ timings.push(`Surah Al-Fatihah 1080p without a built-in audio encoder: ${noAudioEncoder.seconds.toFixed(1)}s fast`);
+ await evaluate('window.AudioEncoder=window.__nativeAudioEncoder');
  // Higher sizes where this browser can encode them.
  for(const [size,width,height] of [['1440p',2560,1440],['2160p',3840,2160]]){
   if(!support.find(([value,available])=>value===size&&available)){timings.push(`${size}: not supported by this browser`);continue;}
@@ -141,12 +148,20 @@ try{
   res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');
   if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
   assert.equal(req.headers.authorization,'Bearer fixture-studio-key');serviceCalls++;
-  res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({sessions:{},configuredProviders:{},callbackUrl:'https://service.example/auth/callback'}));
+  // A free server: connected at first, then restarted with an empty disk until the browser restores it.
+  const facebook={facebook:{id:'facebook',connected:true,accountName:'Fixture Page',handle:'@fixture-page',autoPost:true}};
+  if(req.url==='/api/auth/restore'){let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{restoreBodies.push(JSON.parse(body).vault);serviceRestarted=false;res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({restored:true}));});return;}
+  res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({sessions:serviceRestarted?{}:facebook,vault:serviceRestarted?undefined:'fixture-vault-123',configuredProviders:{},callbackUrl:'https://service.example/auth/callback'}));
  });
+ let serviceRestarted=false;const restoreBodies=[];
  const serviceOrigin=await listen(service);
  await click('Publishing service settings');await setInput('Service URL','https://service.example/invalid-path');await click('Save connection');await until(()=>contains('Enter an HTTPS service origin'),'Invalid service URL was accepted');
  await setInput('Service URL',serviceOrigin);await setInput('Studio access key','fixture-studio-key');await click('Save connection');await until(()=>contains('Publishing service connected.'),'Configured publishing service did not connect');assert.equal(serviceCalls,1);
  assert.equal(await evaluate("sessionStorage.getItem('proease_service_key')"),'fixture-studio-key');
+ await until(()=>evaluate("JSON.parse(localStorage.getItem('proease_session_vault')||'{}').vault==='fixture-vault-123'"),'The encrypted connection copy was not kept');
+ serviceRestarted=true;await evaluate("window.dispatchEvent(new Event('proease-service-change'))");
+ await until(()=>restoreBodies.length===1,'A restarted, empty server was not given its connections back');
+ assert.deepEqual(restoreBodies,['fixture-vault-123']);await until(()=>contains('@fixture-page'),'Restored connection was not shown');
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(150);
  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'Static mobile interface overflows');

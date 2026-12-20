@@ -31,13 +31,18 @@ Google sign-ins from the browser last about an hour; when you publish after that
 
 Direct publishing from the Pages interface needs a separate private Node service. Credentials must never be placed in frontend code, GitHub Pages files or `VITE_*` variables.
 
-The included `Dockerfile` installs FFmpeg and runs the Express app. `render.yaml` is a Render blueprint with persistent private storage. **Its Starter instance and disk are paid Render resources; deploying the blueprint requires your Render account and billing approval.** You can host the Docker image on another service with persistent storage instead.
+The included `Dockerfile` installs FFmpeg and runs the Express app. `render.yaml` is a Render blueprint on the **free plan**:
 
-1. [Deploy the prepared service on Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FArvin8786%2FQuran-Video-Studio), or deploy the Docker image on your own host. Set a strong `STUDIO_ACCESS_KEY`, `STUDIO_ALLOWED_ORIGINS=https://arvin8786.github.io`, and a persistent `PROEASE_DATA_DIR`. The Render blueprint generates the key and uses `/data`. `APP_URL` must be the public HTTPS service origin; on Render it is detected automatically.
+- It costs nothing, but sleeps after about 15 idle minutes and takes up to a minute to wake. The Studio shows "Waking up your free publishing server" meanwhile; posts simply take longer to start.
+- It has no permanent disk, so connections would vanish on each restart. The service gives the signed-in Studio an encrypted copy of its connections (AES-256-GCM with the generated `STUDIO_SESSION_KEY`); the browser hands it back after a restart and the accounts reconnect automatically. Only this service can open the copy. Disconnecting an account deletes it.
+- Exporting stays in the browser. The free server's CPU is too small for server-side rendering, so keep **Create video with: This browser**.
+- For an always-on server, change `plan: free` to `starter` and add a disk mounted at `/data` (paid).
+
+1. [Deploy the prepared service on Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FArvin8786%2FQuran-Video-Studio), or deploy the Docker image on your own host. Set a strong `STUDIO_ACCESS_KEY`, `STUDIO_ALLOWED_ORIGINS=https://arvin8786.github.io`, and `STUDIO_SESSION_KEY`. The Render blueprint generates both keys. `APP_URL` must be the public HTTPS service origin; on Render it is detected automatically.
    The service URL is its server origin, such as `https://your-studio.onrender.com`. A GitHub Pages URL or `/auth/callback` URL is not a service origin. Do not register the GitHub Pages address as this app’s OAuth callback.
 
 2. Add credentials only for platforms you want to use (see `.env.example`). In each provider's developer console, register `https://YOUR-SERVICE/auth/callback` as the exact OAuth redirect URL.
-3. In the GitHub Pages app, open **Publishing service settings**. Enter the service's HTTPS origin and Studio access key, then **Save connection**. The URL persists on the device; the key stays in the browser tab's session. An optional public GitHub repository variable `VITE_API_BASE_URL` can prefill the origin for future builds.
+3. In the GitHub Pages app, open **Publishing service settings**. Enter the service's HTTPS origin and Studio access key, then **Save connection**. The URL persists on the device; tick **Remember on this device** to keep the key too. An optional public GitHub repository variable `VITE_API_BASE_URL` can prefill the origin for future builds.
 4. Open **Social Accounts → Connect account**. Use **OAuth sign-in**, or verify a suitable OAuth access token. API keys cannot authorize uploads.
 5. Select the connected destinations, export a video, review its captions and choose **Publish video**. **Publish after export** is optional and off by default. TikTok requires an explicit visibility choice.
 

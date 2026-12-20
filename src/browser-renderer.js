@@ -111,17 +111,21 @@ export const exportBitrate=size=>(EXPORT_SIZES.find(([id])=>id===size)||EXPORT_S
 export function videoEncoderCandidates(width,height,bitrate){
   const pixels=width*height,avcLevel=pixels<=2_228_224?'28':pixels<=5_652_480?'32':'33',vp9Level=pixels<=2_228_224?'40':pixels<=5_652_480?'50':'51',av1Level=pixels<=2_228_224?'08':pixels<=5_652_480?'12':'13';
   const base={width,height,bitrate,framerate:30,latencyMode:'quality'};
-  return [
+  const codecs=[
     ['avc',{...base,codec:`avc1.6400${avcLevel}`,avc:{format:'avc'}}],
     ['avc',{...base,codec:`avc1.4d00${avcLevel}`,avc:{format:'avc'}}],
     ['avc',{...base,codec:`avc1.4200${avcLevel}`,avc:{format:'avc'}}],
     ['vp9',{...base,codec:`vp09.00.${vp9Level}.08`}],
     ['av1',{...base,codec:`av01.0.${av1Level}M.08`}],
   ];
+  // The device's own video chip is many times faster than software encoding on phones and laptops; try it first.
+  return [...codecs.filter(([name])=>name==='avc').map(([name,config])=>[name,{...config,hardwareAcceleration:'prefer-hardware'}]),...codecs];
 }
-export async function pickVideoEncoder(width,height,bitrate,Encoder=globalThis.VideoEncoder){
+/** software: skip hardware encoders, used to retry when a device's video chip fails partway through an export. */
+export async function pickVideoEncoder(width,height,bitrate,Encoder=globalThis.VideoEncoder,{software=false}={}){
   if(!Encoder?.isConfigSupported)return null;
   for(const [name,config] of videoEncoderCandidates(width,height,bitrate)){
+    if(software&&config.hardwareAcceleration==='prefer-hardware')continue;
     try{if((await Encoder.isConfigSupported(config)).supported)return {name,config};}catch{}
   }
   return null;
@@ -130,7 +134,8 @@ const supportCache=new Map();
 /** Which export sizes this browser can encode quickly, without recording in real time. */
 export function probeExportSupport(aspectRatio){
   if(!supportCache.has(aspectRatio))supportCache.set(aspectRatio,(async()=>{
-    const ready=!!(globalThis.VideoEncoder&&globalThis.VideoFrame&&globalThis.AudioEncoder&&globalThis.OfflineAudioContext);
+    // Browsers without a built-in audio encoder (iPhone Safari, some Android browsers) use a bundled AAC encoder instead.
+    const ready=!!(globalThis.VideoEncoder&&globalThis.VideoFrame&&globalThis.OfflineAudioContext&&(globalThis.AudioEncoder||(globalThis.WebAssembly&&globalThis.Worker)));
     const sizes={};
     for(const [id] of EXPORT_SIZES){const {width,height}=exportDimensions(id,aspectRatio);sizes[id]=ready&&!!(await pickVideoEncoder(width,height,exportBitrate(id)));}
     return {fast:ready&&sizes['1080p'],sizes};

@@ -34,3 +34,10 @@ export function apiFetch(path, options={}) {
   const headers=new Headers(options.headers);if(config.key)headers.set('Authorization',`Bearer ${config.key}`);
   return fetch(config.base+path,{...options,headers});
 }
+/** Encrypted copy of the server's connections, kept so a free server that restarted empty can be refilled. */
+export function readSessionVault(base){
+  try{const saved=JSON.parse(localStorage.getItem('proease_session_vault')||'null');return saved?.base===base&&typeof saved.vault==='string'?saved.vault:'';}catch{return '';}
+}
+export function writeSessionVault(base,vault){
+  try{if(vault&&base)localStorage.setItem('proease_session_vault',JSON.stringify({base,vault}));else localStorage.removeItem('proease_session_vault');}catch{}
+}
