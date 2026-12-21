@@ -649,3 +649,6 @@ select option { background: var(--surface-2); color: var(--ink) }
   .preview-tools { flex-wrap: wrap }
   .mode-bar button { font-size: 11px }
 }
+
+.copy-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px }
+.copy-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 999px; min-height: 36px }

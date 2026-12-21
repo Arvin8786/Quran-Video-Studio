@@ -101,7 +101,7 @@ export async function recordFullVideo({canvas,context,verses=[],getBuffer,speed=
 }
 
 /** Export sizes offered in the studio. The short side is the familiar "p" number. */
-export const EXPORT_SIZES=[['1080p','Full HD',1080,8_000_000],['1440p','QHD',1440,16_000_000],['2160p','4K',2160,32_000_000]];
+export const EXPORT_SIZES=[['720p','HD',720,4_000_000],['1080p','Full HD',1080,8_000_000],['1440p','QHD',1440,16_000_000],['2160p','4K',2160,32_000_000]];
 export function exportDimensions(size,aspectRatio){
   const [, , short]=EXPORT_SIZES.find(([id])=>id===size)||EXPORT_SIZES[0],long=Math.round(short*16/9);
   return aspectRatio==='9:16'?{width:short,height:long}:{width:long,height:short};
