@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import StudioView from './StudioView.jsx';
-import {apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfig,saveServiceConfig,writeSessionVault} from './service.js';
+import {DIRECT_POSTING,apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfig,saveServiceConfig,writeSessionVault} from './service.js';
 import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
 import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,formatClock} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
@@ -757,6 +757,8 @@ export default function App() {
 
   // Sync active social sessions from backend server on mount
   useEffect(() => {
+    // Direct posting is paused: no account or service is contacted, so nothing can be auto-posted.
+    if(!DIRECT_POSTING){setServiceState({connected:false,error:''});setSocialChannels(previous=>previous.map(channel=>({...channel,connected:false,direct:false})));return;}
     if(!serviceConfig().base){
       // No server: YouTube posts directly from this page; other platforms need the service.
       setServiceState({connected:false,error:''});const profile=youtubeProfile();

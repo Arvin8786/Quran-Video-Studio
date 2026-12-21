@@ -2,6 +2,10 @@
 
 Create Quran lesson videos, complete Surahs, reflection shorts and nature videos. The responsive editor includes Arabic, transliteration, English translation, reciter selection, scenery uploads, typography, logos, captions, full downloads and social publishing.
 
+## Direct social posting is paused
+
+Posting to YouTube, Facebook, Instagram and TikTok from inside the app is switched off for now. Video creation, export, download and "Share video file" are unchanged. All the posting code is still here. To bring it back, build with `VITE_DIRECT_POSTING=true` (on GitHub Pages: set the repository variable `VITE_DIRECT_POSTING` to `true`; on Render: add the environment variable of the same name and redeploy).
+
 ## GitHub Pages: create and download
 
 GitHub Pages cannot run Express, FFmpeg or social OAuth endpoints. Sending a video-processing POST to Pages caused the original `405` failure. The default export now records the entire selection in the browser instead.
