@@ -83,6 +83,7 @@ try{
  const inspect=file=>{const media=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',file]));return {media,video:media.streams.find(stream=>stream.codec_type==='video'),sound:media.streams.find(stream=>stream.codec_type==='audio')};};
  const exportAndWait=async(timeout=60000)=>{await evaluate('window.__lastExport=null');await click('Export video');await until(()=>evaluate('!!window.__lastExport'),'Export did not finish',timeout);return evaluate('window.__lastExport');};
 
+ const chooseSize=size=>evaluate(`(()=>{const select=document.querySelector('[aria-label="Export size"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'${size}');select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
  // Before: the old real-time recorder, kept as the fallback.
  await evaluate("localStorage.setItem('proease_export_engine','recorder')");
  const before=await exportAndWait();assert.equal(before.fast,false);await until(()=>contains('video ready in'),'Recorded export did not finish');
@@ -91,6 +92,8 @@ try{
  await evaluate("localStorage.removeItem('proease_export_engine');window.__recordedVerses=[]");
  // After: the faster-than-real-time renderer.
  const support=await evaluate("new Promise(resolve=>{const read=()=>{const select=document.querySelector('[aria-label=\"Export size\"]');if(select)resolve([...select.options].map(option=>[option.value,!option.disabled]));else setTimeout(read,100);};read();})");
+ assert.equal(await evaluate("document.querySelector('[aria-label=\"Export size\"]').value"),'720p','720p should be the default size');
+ await chooseSize('1080p');
  const after=await exportAndWait();assert.equal(after.fast,true,'The fast renderer was not used in Chrome');
  await until(()=>contains('video ready in'),'Full export did not finish');
  const file=await newExport(/_Full_1080p\./);const {media,video,sound}=inspect(file);
@@ -106,7 +109,7 @@ try{
  timings.push(`Surah Al-Fatihah 1080p without a built-in audio encoder: ${noAudioEncoder.seconds.toFixed(1)}s fast`);
  await evaluate('window.AudioEncoder=window.__nativeAudioEncoder');
  // Higher sizes where this browser can encode them.
- for(const [size,width,height] of [['1440p',2560,1440],['2160p',3840,2160]]){
+ for(const [size,width,height] of [['720p',1280,720],['1440p',2560,1440],['2160p',3840,2160]]){
   if(!support.find(([value,available])=>value===size&&available)){timings.push(`${size}: not supported by this browser`);continue;}
   await evaluate(`(()=>{const select=document.querySelector('[aria-label="Export size"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'${size}');select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   const result=await exportAndWait(180000);assert.equal(result.size,size);

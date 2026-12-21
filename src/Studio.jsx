@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import StudioView from './StudioView.jsx';
 import {DIRECT_POSTING,apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfig,saveServiceConfig,writeSessionVault} from './service.js';
 import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
+import {copyText} from './clipboard.js';
 import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,formatClock} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
 import { connectYoutube, disconnectYoutube, googleClientId, loadGoogleSignIn, saveGoogleClientId, saveYoutubeProfile, uploadToYoutube, youtubeProfile } from './youtube-direct.js';
@@ -894,7 +895,7 @@ export default function App() {
   const [renderPhase, setRenderPhase] = useState('');
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderEngine,setRenderEngine]=useState('browser');
-  const [exportSize,setExportSizeState]=useState(()=>{try{return EXPORT_SIZES.some(([id])=>id===localStorage.getItem('proease_export_size'))?localStorage.getItem('proease_export_size'):'1080p';}catch{return '1080p';}});
+  const [exportSize,setExportSizeState]=useState(()=>{try{return EXPORT_SIZES.some(([id])=>id===localStorage.getItem('proease_export_size'))?localStorage.getItem('proease_export_size'):'720p';}catch{return '1080p';}});
   const setExportSize=value=>{setExportSizeState(value);try{localStorage.setItem('proease_export_size',value);}catch{}};
   const [exportSupport,setExportSupport]=useState({fast:false,sizes:{},checked:false});
   const [backgroundStatus,setBackgroundStatus]=useState('ready');
@@ -2363,23 +2364,13 @@ export default function App() {
 
   const copyToClipboard = async (text, fieldName) => {
     if (!text) return false;
-    try {
-      try {
-        if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable');
-        await navigator.clipboard.writeText(text);
-      } catch {
-        const el = document.createElement('textarea');
-        el.value = text; document.body.appendChild(el); el.select();
-        try { if (!document.execCommand('copy')) throw new Error('Clipboard permission denied'); }
-        finally { el.remove(); }
-      }
+    if (await copyText(text)) {
       setCopiedField(fieldName);
       setTimeout(() => setCopiedField(null), 2000);
       return true;
-    } catch {
-      setShareStatus('Could not copy to the clipboard. Allow clipboard access or select and copy the text manually.');
-      return false;
     }
+    setShareStatus('Could not copy to the clipboard. Press and hold the text in the box to select and copy it.');
+    return false;
   };
 
   // Publish the completed artifact, independently of settings for the next video.
