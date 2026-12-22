@@ -5,6 +5,8 @@ import {googleLoginClientId,renderGoogleButton,exchangeGoogleCredential} from '.
 import {SEARCH_PROVIDERS} from './backgrounds.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, BookOpen, Check, CheckCheck, ChevronDown, ChevronRight, CircleHelp, Clapperboard, Copy, Download, ExternalLink, Film, Globe, ImagePlus, MoonStar, Leaf, Link2, LoaderCircle, Maximize2, Menu, Monitor, Pause, Play, Plus, RefreshCw, Search, ShieldCheck, Settings2, SlidersHorizontal, Smartphone, Sparkles, Square, Type, Upload, WandSparkles, X, Youtube } from 'lucide-react';
+import LessonPicker from './LessonPicker.jsx';
+import { lessonTitle } from './quran-lessons.js';
 import { publicationTarget } from './publication.js';
 import { loadGoogleSignIn } from './youtube-direct.js';
 const MODES = [{
@@ -127,6 +129,7 @@ export default function StudioView(props) {
     selectedSurah,
     setSelectedSurah,
     selectedLesson,
+    lessonWithQuote,
     setSelectedLesson,
     lessonCategory,
     setLessonCategory,
@@ -171,7 +174,6 @@ export default function StudioView(props) {
     handleBackendVideoRender,
     startPlaybackOrRecording,
     stopPlayback,
-    filteredLessons,
     filteredPresets,
     captionsKit,
     copyToClipboard,
@@ -204,7 +206,6 @@ export default function StudioView(props) {
     backgroundStatus,
     authForm,
     setAuthForm,
-    QURAN_LESSONS,
     PRESET_VIDEOS,
     RECITERS_METADATA,
     buildPtpReflectionPackage,
@@ -226,7 +227,7 @@ export default function StudioView(props) {
     if (publishModalData) setShowUploadDialog(true);
   }, [publishModalData?.operationId]);
   const mode = MODES.find(item => item.id === activeMode);
-  const projectTitle = activeMode === 'lessons' ? titleCase(selectedLesson.title) : activeMode === 'quran' ? selectedSurah ? `Surah ${selectedSurah.englishName}` : 'A new recitation' : activeMode === 'reflection' ? 'A moment of reflection' : 'A little closer to nature';
+  const projectTitle = activeMode === 'lessons' ? lessonTitle(selectedLesson) : activeMode === 'quran' ? selectedSurah ? `Surah ${selectedSurah.englishName}` : 'A new recitation' : activeMode === 'reflection' ? 'A moment of reflection' : 'A little closer to nature';
   const connected = socialChannels.filter(channel => channel.connected),
     selected = connected.filter(channel => channel.autoPost);
   const canExport = !isBackendRendering && !isPlaying && !isPublishing && (['nature', 'reflection'].includes(activeMode) || ayahData.length > 0);
@@ -338,7 +339,7 @@ export default function StudioView(props) {
                 }].map(tab => <button role="tab" aria-selected={inspectorTab === tab.id} key={tab.id} className={inspectorTab === tab.id ? 'active' : ''} onClick={() => setInspectorTab(tab.id)}><tab.icon size={15} />{tab.label}</button>)}</div>
             <fieldset disabled={isBackendRendering} className="inspector-body">
             {inspectorTab === 'content' && <><div className="editor-intro"><span className="soft-icon"><mode.icon size={19} /></span><div><h3>{mode.name}</h3><p>{mode.description}</p></div></div>
-              {activeMode === 'lessons' && <><label className="search-field"><Search size={16} /><input aria-label="Search lessons" placeholder="Search lessons" value={lessonSearch} onChange={event => setLessonSearch(event.target.value)} /></label><label className="field"><span>Theme</span><select value={lessonCategory} onChange={event => setLessonCategory(event.target.value)}><option value="all">All themes</option>{[...new Set(QURAN_LESSONS.map(lesson => lesson.category))].map(category => <option key={category} value={category}>{titleCase(category.replace(/([A-Z])/g, ' $1'))}</option>)}</select></label><div className="lesson-list">{filteredLessons.map(lesson => <button className={`lesson-option ${selectedLesson.key === lesson.key ? 'active' : ''}`} key={lesson.key} onClick={() => setSelectedLesson(lesson)}><span className="lesson-number">{String(QURAN_LESSONS.indexOf(lesson) + 1).padStart(2, '0')}</span><span><strong>{titleCase(lesson.title)}</strong><small>{lesson.surahName} · {lesson.startAyah}–{lesson.endAyah}</small></span>{selectedLesson.key === lesson.key && <Check size={15} />}</button>)}{!filteredLessons.length && <p className="empty-copy">No lessons match. Try another theme.</p>}</div></>}
+              {activeMode === 'lessons' && <LessonPicker selectedKey={selectedLesson.key} onSelect={setSelectedLesson} category={lessonCategory} setCategory={setLessonCategory} search={lessonSearch} setSearch={setLessonSearch} />}
               {activeMode === 'quran' && <><label className="field"><span>Choose a Surah</span><select aria-label="Choose a Surah" value={selectedSurah?.number || ''} onChange={event => setSelectedSurah(surahs.find(surah => surah.number === Number(event.target.value)))}><option value="" disabled>{surahs.length ? 'Choose a Surah' : 'Loading Surahs…'}</option>{surahs.map(surah => <option key={surah.number} value={surah.number}>{surah.number}. {surah.englishName} · {surah.numberOfAyahs} verses</option>)}</select></label><div className="verse-note"><BookOpen size={17} /><p>The complete Surah, with Arabic, transliteration and English translation.</p></div></>}
               {activeMode === 'reflection' && <><label className="field"><span>What’s on your heart?</span><textarea rows={4} value={reflectionPrompt} onChange={event => setReflectionPrompt(event.target.value)} placeholder="A thought, a feeling, a little reminder…" /></label><button className="button button-primary button-full" onClick={() => {
                       const pack = buildPtpReflectionPackage(reflectionPrompt);
@@ -431,7 +432,7 @@ export default function StudioView(props) {
     </Dialog>}
     {publishModalData && showUploadDialog && <Dialog title={publishModalData.isPublishing ? 'Your story is on its way.' : 'Your upload, at a glance.'} subtitle={publishModalData.videoTitle} onClose={() => setShowUploadDialog(false)}><div className="upload-results">{publishModalData.channels.map(channel => <div className={`upload-result ${channel.status}`} key={channel.id}><div className="result-heading"><PlatformMark id={channel.id} /><strong>{channel.name}</strong>{['preparing', 'uploading','processing'].includes(channel.status) ? <LoaderCircle size={18} className="spin" /> : channel.status === 'uploaded' ? <CheckCheck size={19} /> : <CircleHelp size={19} />}</div><p>{channel.stepMsg}</p>{channel.postUrl && <a href={channel.postUrl} target="_blank" rel="noopener noreferrer">{channel.status === 'uploaded' ? 'View upload' : 'Check platform'}<ArrowUpRight size={13} /></a>}</div>)}</div><button className="button button-secondary button-full" onClick={() => setShowUploadDialog(false)}>{publishModalData.isPublishing ? 'Minimize uploads' : 'Done'}</button><p className="help-copy">{publishModalData.isPublishing ? 'Uploads continue if you close this window.' : 'Only confirmed uploads are added to your publishing history.'}</p></Dialog>}
     {showAiModal && <Dialog title="A little creative direction." subtitle="A starting point for your next meaningful story." onClose={() => setShowAiModal(false)}>{(() => {
-        const brief = activeMode === 'reflection' ? buildPtpReflectionPackage(reflectionQuote) : generateAIShortsScript(selectedLesson);
+        const brief = activeMode === 'reflection' ? buildPtpReflectionPackage(reflectionQuote) : generateAIShortsScript(lessonWithQuote);
         return <><span className="neutral-pill">{activeMode === 'reflection' ? 'Reflection package' : 'Production brief'}</span><h3 className="brief-title">{brief.title}</h3><div className="brief-content">{activeMode === 'reflection' ? <><h4>On-screen reflection</h4><p>{brief.lines.join('\n')}</p><h4>Visual direction</h4><p>{brief.visualConcept}</p><h4>Voiceover inspiration</h4><p>{brief.voiceover}</p></> : <><h4>The idea</h4><p>{brief.coreMessage}</p><h4>Visual direction</h4><p>{brief.videoPrompt}</p><h4>Your opening</h4><p>{brief.hookScript}</p><h4>The reflection</h4><p>{brief.reflectionNotes}</p></>}</div><button className="button button-primary button-full" onClick={() => copyToClipboard(Object.entries(brief).map(([key, value]) => `${key}:\n${Array.isArray(value) ? value.join('\n') : value}`).join('\n\n'), 'brief')}><Copy size={16} />{copiedField === 'brief' ? 'Copied to clipboard' : 'Copy creative brief'}</button></>;
       })()}</Dialog>}
     {showServiceSettings&&<Dialog title="Connect your publishing service" subtitle="Create and download in your browser. Connect a service for secure account access and direct publishing." onClose={()=>setShowServiceSettings(false)}>{!serviceState.connected&&<div className="service-setup"><strong>Set up your publishing server</strong><p>The GitHub page runs your editor. A separate server uses your app credentials to connect and publish to your accounts.</p><ol><li>Deploy the prepared service from this repository.</li><li>Add your Google, Meta and TikTok credentials in the server’s environment settings.</li><li>Enter its HTTPS address and Studio access key below.</li></ol><a className="button button-secondary button-full" href="https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FArvin8786%2FQuran-Video-Studio" target="_blank" rel="noopener noreferrer">Deploy on Render<ExternalLink size={15}/></a><p className="help-copy">The prepared setup uses Render’s free plan. It sleeps when idle and takes up to a minute to wake; your connected accounts are restored automatically after it restarts. <a href="https://github.com/Arvin8786/Quran-Video-Studio#connect-a-publishing-service" target="_blank" rel="noopener noreferrer">Read setup instructions</a>.</p></div>}<label className="field"><span>Service URL</span><input type="url" aria-label="Service URL" placeholder="https://your-studio.onrender.com" value={serviceForm.base} onChange={event=>setServiceForm({...serviceForm,base:event.target.value})}/></label><GoogleSignIn base={serviceForm.base} onError={setServiceError} onSignedIn={({token,email})=>{try{saveServiceConfig(serviceForm.base,token,serviceForm.remember!==false);setServiceError('');setShareStatus(`Signed in as ${email}. Checking publishing service…`);}catch(error){setServiceError(error.message);}}}/><label className="field"><span>Studio access key</span><input type="password" autoComplete="off" aria-label="Studio access key" value={serviceForm.key} onChange={event=>setServiceForm({...serviceForm,key:event.target.value})}/></label><label className="tiktok-interaction"><input type="checkbox" aria-label="Remember access key on this device" checked={serviceForm.remember!==false} onChange={event=>setServiceForm({...serviceForm,remember:event.target.checked})}/><span>Remember on this device</span></label><p className="help-copy">Use the access key from your service deployment. When remembered, it stays saved on this device so posting keeps working after you close the app. Untick it on a shared device. It is never included in the public GitHub site.</p><p className="help-copy">App version: {import.meta.env.VITE_APP_VERSION?.slice(0,7)||'local preview'}</p>{(serviceError||serviceState.error)&&<div className="inline-error">{serviceError||serviceState.error}</div>}{serviceState.connected&&<div className="selection-note"><Check size={15}/>Publishing service connected.</div>}<button className="button button-primary button-full" onClick={()=>{try{saveServiceConfig(serviceForm.base,serviceForm.key,serviceForm.remember!==false);setServiceError('');setShareStatus('Connection settings saved. Checking publishing service…');}catch(error){setServiceError(error.message);}}}>Save connection</button></Dialog>}

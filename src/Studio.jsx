@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import StudioView from './StudioView.jsx';
 import {DIRECT_POSTING,apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfig,saveServiceConfig,writeSessionVault} from './service.js';
 import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
 import {copyText} from './clipboard.js';
+import {DEFAULT_LESSON,TRANSLATION_NAME,lessonQuote,lessonReference,lessonVerses} from './quran-lessons.js';
 import {appLink,shareCaption,SHARE_APPS} from './share-links.js';
 import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,formatClock} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
@@ -65,178 +66,6 @@ const RECITERS_METADATA = {
     folder: 'Maher_AlMuaiqly_64kbps'
   }
 };
-
-// Curated Quran Thematic Lessons Verses
-const QURAN_LESSONS = [
-  {
-    key: 'death',
-    title: 'THE REALITY OF DEATH',
-    badge: '⚡ AWARENESS • THE REALITY OF DEATH',
-    surahNumber: 50,
-    surahName: 'Qaf',
-    startAyah: 19,
-    endAyah: 22,
-    category: 'death',
-    videoUrl: 'https://videos.pexels.com/video-files/34693119/14704850_1920_1080_30fps.mp4',
-    quote: 'And the stupor of death will come in truth: That is what you were trying to escape!'
-  },
-  {
-    key: 'tasteDeath',
-    title: 'EVERY SOUL SHALL TASTE DEATH',
-    badge: '⚡ REMINDER • EVERY SOUL SHALL TASTE DEATH',
-    surahNumber: 21,
-    surahName: 'Al-Anbiyaa',
-    startAyah: 34,
-    endAyah: 35,
-    category: 'death',
-    videoUrl: 'https://videos.pexels.com/video-files/5853147/5853147-hd_1366_720_30fps.mp4',
-    quote: 'Every soul will taste death. And We test you with evil and with good as trial.'
-  },
-  {
-    key: 'imaan',
-    title: 'TO GAIN IMAAN & CERTAINTY',
-    badge: '🌟 FAITH • TO GAIN IMAAN & CERTAINTY',
-    surahNumber: 8,
-    surahName: 'Al-Anfal',
-    startAyah: 2,
-    endAyah: 4,
-    category: 'imaan',
-    videoUrl: 'https://videos.pexels.com/video-files/3926075/3926075-uhd_2560_1440_24fps.mp4',
-    quote: 'The believers are only those who, when Allah is mentioned, feel a fear in their hearts and when His verses are recited to them, it increases them in faith.'
-  },
-  {
-    key: 'tawakkul',
-    title: 'TRUST IN ALLAH (TAWAKKUL)',
-    badge: '🛡️ RELIANCE • TRUST IN ALLAH ALONE',
-    surahNumber: 65,
-    surahName: 'At-Talaq',
-    startAyah: 2,
-    endAyah: 3,
-    category: 'imaan',
-    videoUrl: 'https://videos.pexels.com/video-files/35274206/14942934_1280_720_60fps.mp4',
-    quote: 'And whoever relies upon Allah - then He is sufficient for him. Indeed, Allah will accomplish His purpose.'
-  },
-  {
-    key: 'judgment',
-    title: 'THE DAY OF JUDGMENT',
-    badge: '⚡ AWARENESS • THE DAY OF JUDGMENT',
-    surahNumber: 81,
-    surahName: 'At-Takwir',
-    startAyah: 1,
-    endAyah: 6,
-    category: 'hereafter',
-    videoUrl: 'https://videos.pexels.com/video-files/5668625/5668625-hd_1366_720_30fps.mp4',
-    quote: 'When the sun is rolled up, and when the stars fall, and when the mountains pass away...'
-  },
-  {
-    key: 'zalzalah',
-    title: 'THE FINAL EARTHQUAKE',
-    badge: '⚡ AWARENESS • THE FINAL EARTHQUAKE',
-    surahNumber: 99,
-    surahName: 'Az-Zalzala',
-    startAyah: 1,
-    endAyah: 8,
-    category: 'hereafter',
-    videoUrl: 'https://videos.pexels.com/video-files/11661110/11661110-hd_1280_720_24fps.mp4',
-    quote: 'When the earth is shaken with its earthquake, and the earth unloads its burdens...'
-  },
-  {
-    key: 'mercy',
-    title: 'DIVINE MERCY & FORGIVENESS',
-    badge: '🌅 HOPE • DIVINE MERCY & FORGIVENESS',
-    surahNumber: 39,
-    surahName: 'Az-Zumar',
-    startAyah: 53,
-    endAyah: 54,
-    category: 'mercy',
-    videoUrl: 'https://videos.pexels.com/video-files/5535406/5535406-hd_1920_1080_30fps.mp4',
-    quote: 'Do not despair of the mercy of Allah. Indeed, Allah forgives all sins.'
-  },
-  {
-    key: 'peace',
-    title: 'REST FOR THE HEARTS (PEACE)',
-    badge: '🕊️ SOLACE • REST FOR THE HEARTS',
-    surahNumber: 13,
-    surahName: "Ar-Ra'd",
-    startAyah: 28,
-    endAyah: 29,
-    category: 'peace',
-    videoUrl: 'https://videos.pexels.com/video-files/6748729/6748729-hd_1366_570_24fps.mp4',
-    quote: 'Verily, in the remembrance of Allah do hearts find rest and peace.'
-  },
-  {
-    key: 'ease',
-    title: 'WITH HARDSHIP COMES EASE',
-    badge: '🌈 PROMISE • WITH HARDSHIP COMES EASE',
-    surahNumber: 94,
-    surahName: 'Ash-Sharh',
-    startAyah: 1,
-    endAyah: 8,
-    category: 'hope',
-    videoUrl: 'https://videos.pexels.com/video-files/5623817/5623817-hd_1920_1080_24fps.mp4',
-    quote: 'For indeed, with hardship comes ease. Indeed, with hardship comes ease.'
-  },
-  {
-    key: 'sabr',
-    title: 'PATIENCE IN ADVERSITY (SABR)',
-    badge: '⚓ STRENGTH • PATIENCE IN ADVERSITY',
-    surahNumber: 2,
-    surahName: 'Al-Baqarah',
-    startAyah: 153,
-    endAyah: 156,
-    category: 'sabr',
-    videoUrl: 'https://videos.pexels.com/video-files/28963293/12529743_1920_1080_24fps.mp4',
-    quote: 'O you who have believed, seek help through patience and prayer. Indeed, Allah is with the patient.'
-  },
-  {
-    key: 'tawbah',
-    title: 'SINCERE REPENTANCE (TAWBAH)',
-    badge: '🤲 RETURN • SINCERE REPENTANCE',
-    surahNumber: 66,
-    surahName: 'At-Tahrim',
-    startAyah: 8,
-    endAyah: 8,
-    category: 'mercy',
-    videoUrl: 'https://videos.pexels.com/video-files/32628145/13913113_1280_720_25fps.mp4',
-    quote: 'O you who have believed, repent to Allah with sincere repentance.'
-  },
-  {
-    key: 'jannah',
-    title: 'THE GARDENS OF JANNAH',
-    badge: '🌿 CONTEMPLATION • THE GARDENS OF JANNAH',
-    surahNumber: 55,
-    surahName: 'Ar-Rahmaan',
-    startAyah: 46,
-    endAyah: 50,
-    category: 'hereafter',
-    videoUrl: 'https://videos.pexels.com/video-files/6405064/6405064-hd_1920_1080_24fps.mp4',
-    quote: 'And for him who feared the standing before his Lord, there are two gardens...'
-  },
-  {
-    key: 'gratitude',
-    title: 'GRATITUDE & ABUNDANCE (SHUKR)',
-    badge: '✨ BLESSING • GRATITUDE & INCREASE',
-    surahNumber: 14,
-    surahName: 'Ibrahim',
-    startAyah: 7,
-    endAyah: 7,
-    category: 'faith',
-    videoUrl: 'https://videos.pexels.com/video-files/11265968/11265968-hd_1280_720_25fps.mp4',
-    quote: 'If you are grateful, I will surely increase you [in favor].'
-  },
-  {
-    key: 'parents',
-    title: 'HONORING PARENTS',
-    badge: '❤️ COMPASSION • HONORING PARENTS',
-    surahNumber: 17,
-    surahName: 'Al-Isra',
-    startAyah: 23,
-    endAyah: 24,
-    category: 'character',
-    videoUrl: 'https://videos.pexels.com/video-files/4779387/4779387-hd_1920_1080_30fps.mp4',
-    quote: 'And say: My Lord, have mercy upon them as they brought me up when I was small.'
-  }
-];
 
 // Helper for Canvas Text Wrapping
 function getWrappedLines(ctx, text, maxWidth) {
@@ -319,16 +148,18 @@ Take a moment to breathe, leave your worries to Allah, and trust divine timing. 
 
 ${hashtags.join(' ')}`;
   } else if (mode === 'lessons') {
-    const lesson = selectedLesson || QURAN_LESSONS[0];
+    const lesson = selectedLesson || DEFAULT_LESSON;
+    const ayahs = lessonVerses(lesson);
+    const quoteBlock = lesson.quote ? `${lesson.quote}\n(${lessonReference(lesson)}, ${TRANSLATION_NAME} translation)\n\n` : '';
     const surahClean = (lesson.surahName || 'Surah').replace(/[^a-zA-Z]/g, '');
     const reciterTag = reciterMeta.name.replace(/Sheikh\s*/i, '').replace(/[^a-zA-Z]/g, '');
 
     if (titleStyle === 'emotional') {
-      title = `${lesson.title} 🤲 Surah ${lesson.surahName} (${lesson.startAyah}-${lesson.endAyah}) | ${reciterMeta.name} 🕊️`;
+      title = `${lesson.title} 🤲 Surah ${lesson.surahName} (${ayahs}) | ${reciterMeta.name} 🕊️`;
     } else if (titleStyle === 'seo') {
-      title = `${lesson.title} - Surah ${lesson.surahName} Verses ${lesson.startAyah} to ${lesson.endAyah} | Recited by ${reciterMeta.name}`;
+      title = `${lesson.title} - Surah ${lesson.surahName} ${lesson.startAyah === lesson.endAyah ? 'Verse' : 'Verses'} ${ayahs} | Recited by ${reciterMeta.name}`;
     } else {
-      title = `Listen to this Quran verse when you need ${lesson.title} ✨ Daily Reminder | ${reciterMeta.name}`;
+      title = `A Quran reminder for today: ${lesson.title} ✨ | ${reciterMeta.name}`;
     }
 
     creditsFormatted = `🎙️ RECITER CREDITS & ATTRIBUTION:
@@ -341,7 +172,7 @@ ${hashtags.join(' ')}`;
 
     hashtags = [
       '#QuranReminder',
-      `#${(lesson.category || 'faith').toUpperCase()}`,
+      `#${lesson.category.toUpperCase()}`,
       `#Surah${surahClean}`,
       `#${reciterTag}`,
       '#IslamicReminder',
@@ -355,11 +186,9 @@ ${hashtags.join(' ')}`;
 
     if (platform === 'youtube' || platform === 'shorts') {
       description = `⚡ Quran Lesson & Spiritual Reminder: "${lesson.title}"
-📖 Surah ${lesson.surahName}, Verses ${lesson.startAyah}–${lesson.endAyah}
+📖 Surah ${lesson.surahName}, ${lesson.startAyah === lesson.endAyah ? 'Verse' : 'Verses'} ${ayahs}
 
-"${lesson.quote}"
-
-Recited with heartfelt melody and precision by ${reciterMeta.name}. Take a moment to reflect on this divine guidance today.
+${quoteBlock}Recited with heartfelt melody and precision by ${reciterMeta.name}. Take a moment to reflect on this divine guidance today.
 
 ${creditsFormatted}
 
@@ -368,9 +197,9 @@ Hit Subscribe for more uplifting Quran lessons and peaceful recitations!
 
 ${hashtags.join(' ')}`;
     } else {
-      description = `✨ ${lesson.title} • Surah ${lesson.surahName} (${lesson.startAyah}-${lesson.endAyah})
-"${lesson.quote}"
-Recited by ${reciterMeta.name}.
+      description = `✨ ${lesson.title} • Surah ${lesson.surahName} (${ayahs})
+
+${quoteBlock}Recited by ${reciterMeta.name}.
 
 ${creditsFormatted}
 
@@ -473,26 +302,27 @@ ${hashtags.slice(0, 8).join(' ')}`;
 function generateAIShortsScript(lesson) {
   if (!lesson) return null;
   const themeName = lesson.title;
-  const ref = `Surah ${lesson.surahName} (Verses ${lesson.startAyah}-${lesson.endAyah})`;
-  const quote = lesson.quote;
+  const ayahs = lessonVerses(lesson);
+  const ref = `Surah ${lesson.surahName} (${lesson.startAyah === lesson.endAyah ? 'Verse' : 'Verses'} ${ayahs})`;
+  const quote = lesson.quote ? `${lesson.quote}\n(${TRANSLATION_NAME} translation)` : ref;
 
   let visualMood = 'Cinematic nature and atmospheric serenity';
   let colorGrade = 'Golden hour amber & deep twilight blue';
   let cameraMotion = 'Slow cinematic drone drift and gentle rhythmic waves';
 
-  if (lesson.category === 'death' || lesson.category === 'hereafter') {
+  if (['death', 'hereafter', 'warnings', 'nations'].includes(lesson.category)) {
     visualMood = 'Solemn, reflective, vast cosmic horizon and ocean waves under dramatic evening clouds';
     colorGrade = 'Deep midnight blue with subtle golden twilight rim light';
     cameraMotion = 'Slow smooth push-in toward the horizon, solemn and majestic';
-  } else if (lesson.category === 'imaan' || lesson.category === 'faith') {
+  } else if (['faith', 'trust', 'taqwa', 'quran', 'prayer', 'oneness', 'knowingAllah'].includes(lesson.category)) {
     visualMood = 'Radiant sun rays piercing through an evergreen pine forest';
     colorGrade = 'Warm golden sunflare, emerald green leaves, divine light beams';
     cameraMotion = 'Gentle upward tilt toward sun rays filtering through tree canopy';
-  } else if (lesson.category === 'mercy' || lesson.category === 'hope') {
+  } else if (['mercy', 'repentance', 'hope', 'dua', 'paradise', 'gratitude'].includes(lesson.category)) {
     visualMood = 'Soft garden rain falling on green leaves with morning dew';
     colorGrade = 'Fresh emerald green, soft silver mist, gentle warm lighting';
     cameraMotion = 'Macro close-up slow motion droplets falling on velvet leaves';
-  } else if (lesson.category === 'peace') {
+  } else if (['peace', 'sabr', 'remembrance'].includes(lesson.category)) {
     visualMood = 'Serene alpine river flowing smoothly over crystal pebbles';
     colorGrade = 'Tranquil blue water reflections, soft daylight';
     cameraMotion = 'Flowing water tracking shot, steady and calming';
@@ -504,7 +334,7 @@ function generateAIShortsScript(lesson) {
     coreMessage: quote,
     videoPrompt: `Cinematic 9:16 vertical video prompt for AI generation (Veo / Sora / Runway): ${visualMood}, ${cameraMotion}, ${colorGrade}, photorealistic 4k resolution, high dynamic range, meditative atmosphere, 60fps steadycam.`,
     hookScript: `(0-3s Hook): "Stop scrolling for a moment. Let the words of ${ref} settle into your heart..."`,
-    reflectionNotes: `(3-15s Recitation & Reflection): Play the recitation of ${lesson.surahName} (${lesson.startAyah}-${lesson.endAyah}) by Qari. Display Arabic text in radiant gold with English translation below.`,
+    reflectionNotes: `(3-15s Recitation & Reflection): Play the recitation of ${lesson.surahName} (${ayahs}) by Qari. Display Arabic text in radiant gold with English translation below.`,
     typography: 'Primary Arabic font: Amiri (Gold #fde047). Translation font: Inter (White). Background: Clean 9:16 portrait canvas with subtle gradient scrim.',
     hashtags: ['#QuranShorts', `#${lesson.category.toUpperCase()}`, `#Surah${lesson.surahName.replace(/[^a-zA-Z0-9]/g, '')}`, '#IslamicReminder', '#Peace', '#QuranVerse']
   };
@@ -864,7 +694,7 @@ export default function App() {
   };
   const [surahs, setSurahs] = useState([]);
   const [selectedSurah, setSelectedSurah] = useState(null);
-  const [selectedLesson, setSelectedLesson] = useState(QURAN_LESSONS[0]);
+  const [selectedLesson, setSelectedLesson] = useState(DEFAULT_LESSON);
   const [lessonCategory, setLessonCategory] = useState('all');
   const [lessonSearch, setLessonSearch] = useState('');
   const [selectedReciter, setSelectedReciter] = useState('Husary_128kbps');
@@ -1216,6 +1046,7 @@ export default function App() {
         const numInSurah = item.numberInSurah;
         const ayahPadded = numInSurah.toString().padStart(3, '0');
         return {
+          surahNumber: surahNum,
           numberInSurah: numInSurah,
           arabic: item.arabic,
           transliteration: item.transliteration,
@@ -1521,7 +1352,7 @@ export default function App() {
           ctx.textAlign = 'center';
           ctx.shadowColor = 'rgba(0,0,0,0.8)';
           ctx.shadowBlur = 8;
-          ctx.fillText(selL.badge, width / 2, topBadgeY);
+          ctx.fillText(selL.badge, width / 2, topBadgeY, width * 0.92);
 
           if (curVerse) {
             ctx.fillStyle = '#cbd5e1';
@@ -1598,10 +1429,15 @@ export default function App() {
           // If block height exceeds available safe vertical area -> proportionally auto-clamp
           if (meas.totalH > availableHeight) {
             const clampRatio = Math.max(0.48, (availableHeight - 20) / meas.totalH);
-            const clampedArabic = Math.max(20, Math.floor(baseArabicPx * clampRatio));
-            const clampedLit = Math.max(12, Math.floor(baseLitPx * clampRatio));
-            const clampedTrans = Math.max(13, Math.floor(baseTransPx * clampRatio));
-            meas = measureVerseBlock(clampedArabic, clampedLit, clampedTrans);
+            const measureAt = ratio => measureVerseBlock(
+              Math.max(20, Math.floor(baseArabicPx * ratio)),
+              Math.max(12, Math.floor(baseLitPx * ratio)),
+              Math.max(13, Math.floor(baseTransPx * ratio))
+            );
+            // Smaller text also wraps into fewer lines, so the square root nearly always
+            // fits and keeps long verses readable on a phone. Otherwise clamp fully.
+            meas = measureAt(Math.sqrt(clampRatio) * 0.97);
+            if (meas.totalH > availableHeight) meas = measureAt(clampRatio);
           }
 
           // Perfectly center the text block inside the safe viewport
@@ -2338,15 +2174,12 @@ export default function App() {
   }, [activeMode, selectedSurah, selectedLesson, selectedReciter, aspectRatio, processingSpeed]);
   useEffect(() => () => { stopPlayback(); }, []);
 
-  // Filtered Lessons
-  const filteredLessons = QURAN_LESSONS.filter(l => {
-    if (lessonCategory !== 'all' && l.category !== lessonCategory) return false;
-    if (lessonSearch) {
-      const q = lessonSearch.toLowerCase();
-      return l.title.toLowerCase().includes(q) || l.surahName.toLowerCase().includes(q) || l.quote.toLowerCase().includes(q);
-    }
-    return true;
-  });
+  // Captions quote the loaded translation itself, never a retyped version of it.
+  const lessonWithQuote = useMemo(() => {
+    const loaded = activeMode === 'lessons' && ayahData[0]?.surahNumber === selectedLesson.surahNumber
+      && ayahData[0].numberInSurah === selectedLesson.startAyah && ayahData[ayahData.length - 1].numberInSurah === selectedLesson.endAyah;
+    return { ...selectedLesson, quote: loaded ? lessonQuote(ayahData) : '' };
+  }, [activeMode, selectedLesson, ayahData]);
 
   // Filtered Preset Videos
   const filteredPresets = PRESET_VIDEOS.filter(p => {
@@ -2359,7 +2192,7 @@ export default function App() {
     platform: captionsPlatform,
     titleStyle: captionsTitleStyle,
     selectedSurah,
-    selectedLesson,
+    selectedLesson: lessonWithQuote,
     selectedReciter
   });
 
@@ -2634,12 +2467,12 @@ export default function App() {
   return <StudioView {...{activeMode,setActiveMode,reflectionQuote,setReflectionQuote,reflectionTextLines,setReflectionTextLines,reflectionVoiceoverScript,setReflectionVoiceoverScript,reflectionFontSize,setReflectionFontSize,
  arabicFontScale,setArabicFontScale,translationFontScale,setTranslationFontScale,fontPreset,applyFontPreset,socialChannels,autoPostOnFinish,setAutoPostEnabled,
  showSocialModal,setShowSocialModal,connectingChannel,setConnectingChannel,authConnectingTab,setAuthConnectingTab,verifyingToken,authError,setAuthError,authStatusInfo,
- publishModalData,publishedHistory,previewVoiceover,surahs,selectedSurah,setSelectedSurah,selectedLesson,setSelectedLesson,lessonCategory,setLessonCategory,lessonSearch,setLessonSearch,
+ publishModalData,publishedHistory,previewVoiceover,surahs,selectedSurah,setSelectedSurah,selectedLesson,lessonWithQuote,setSelectedLesson,lessonCategory,setLessonCategory,lessonSearch,setLessonSearch,
  selectedReciter,setSelectedReciter,ayahData,currentAyahIndex,isPlaying,selectedVideoUrl,setSelectedVideoUrl,bgCategory,setBgCategory,processingSpeed,setProcessingSpeed,statusText,
  downloadUrl,aspectRatio,setAspectRatio,copiedField,shareStatus,setShareStatus,showAiModal,setShowAiModal,logoUrl,setLogoUrl,
  bgTab,setBgTab,searchKeys,updateSearchKey,searchQuery,setSearchQuery,searchResults,searching,runBackgroundSearch,
- canvasRef,videoRef,audioRefA,audioRefB,isBackendRendering,handleBackendVideoRender,startPlaybackOrRecording,stopPlayback,filteredLessons,filteredPresets,captionsKit,
+ canvasRef,videoRef,audioRefA,audioRefB,isBackendRendering,handleBackendVideoRender,startPlaybackOrRecording,stopPlayback,filteredPresets,captionsKit,
  copyToClipboard,publishToConnectedAccounts,handleToggleAutoPost,handleDisconnectSocial,handleVerifyAndSaveToken,handleLaunchOAuthPopup,handleConnectYoutubeDirect,googleClientId,handleNativeShare,handleOpenInApp,
  tikTokCreator,tikTokSettings,setTikTokSettings,renderEngine,setRenderEngine,natureDuration,setNatureDuration,natureSound,setNatureSound,serviceState,serviceVersion,saveServiceConfig,serviceConfig,completedAsset,updateAsset,isPublishing,inspectorTab,setInspectorTab,workspaceTab,setWorkspaceTab,mobileMenuOpen,setMobileMenuOpen,
- setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,authForm,setAuthForm,QURAN_LESSONS,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
+ setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,authForm,setAuthForm,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
 }
