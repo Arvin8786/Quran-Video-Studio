@@ -128,7 +128,7 @@ try{
   await exportOnce('Ayat al-Kursi, one long verse');
   const video=await evaluate("(async()=>{const response=await fetch(document.querySelector('.result-video').src);const bytes=new Uint8Array(await response.arrayBuffer());let text='';for(let index=0;index<bytes.length;index+=32768)text+=String.fromCharCode(...bytes.subarray(index,index+32768));return btoa(text);})()");
   fs.writeFileSync('/tmp/phone-long-verse.mp4',Buffer.from(video,'base64'));
-  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss','3','-i','/tmp/phone-long-verse.mp4','-frames:v','1','-q:v','5','/tmp/phone-5-frame.jpg']);
+  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss','3','-i','/tmp/phone-long-verse.mp4','-frames:v','1','-vf','scale=540:-2','-q:v','7','/tmp/phone-5-frame.jpg']);
  }
  // The same lesson over the plain gradient: no scene to download.
  await evaluate("(()=>{const tab=[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent.trim()==='Scenery');tab?.click();})()");await delay(300);
