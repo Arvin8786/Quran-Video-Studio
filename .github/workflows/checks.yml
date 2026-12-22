@@ -38,10 +38,12 @@ jobs:
           cd /tmp/before && npm ci --no-audit --no-fund && VITE_STATIC=true VITE_BASE_PATH=/Quran-Video-Studio/ npm run build
       - name: Phone-sized export timing, before (main)
         continue-on-error: true
+        timeout-minutes: 20
         run: node tests/phone-export.mjs /tmp/before/dist before
         env:
           CHROME_BIN: google-chrome
       - name: Phone-sized export, steps and Share, after (this change)
+        timeout-minutes: 20
         run: node tests/phone-export.mjs dist after
         env:
           CHROME_BIN: google-chrome
