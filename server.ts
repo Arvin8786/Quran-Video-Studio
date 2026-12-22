@@ -1,6 +1,6 @@
 import express, { Request, Response } from 'express';
 import { createPublisher } from './server/publishing.js';
-import {studioAccess} from './server/access.js';
+import {studioAccess,createSessionToken,verifyGoogleCredential} from './server/access.js';
 import { createVault } from './server/vault.js';
 import {getTikTokCreator} from './server/social-video.js';
 import dotenv from 'dotenv';
@@ -23,10 +23,19 @@ const execFileAsync = (file: string, args: string[], signal?: AbortSignal) => ru
   { maxBuffer: 4 * 1024 * 1024, signal });
 const app = express();
 app.set('trust proxy',1);
-app.use(studioAccess({key:process.env.STUDIO_ACCESS_KEY||'',allowedOrigins:(process.env.STUDIO_ALLOWED_ORIGINS||'https://arvin8786.github.io').split(',').map(value=>value.trim()).filter(Boolean),production:process.env.NODE_ENV==='production'}));
+const SESSION_SECRET=process.env.STUDIO_SESSION_KEY||'';
+const GOOGLE_LOGIN={clientId:process.env.GOOGLE_LOGIN_CLIENT_ID||process.env.GOOGLE_CLIENT_ID||'',owners:(process.env.OWNER_EMAILS||'').split(',').map(value=>value.trim().toLowerCase()).filter(Boolean)};
+app.use(studioAccess({key:process.env.STUDIO_ACCESS_KEY||'',allowedOrigins:(process.env.STUDIO_ALLOWED_ORIGINS||'https://arvin8786.github.io').split(',').map(value=>value.trim()).filter(Boolean),production:process.env.NODE_ENV==='production',sessionSecret:SESSION_SECRET,googleLogin:GOOGLE_LOGIN}));
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
 // Middleware for parsing JSON and large media payloads
+app.post('/api/login/google',express.json({limit:'20kb'}),async(req:Request,res:Response)=>{
+  try{
+    if(!SESSION_SECRET)return res.status(503).json({success:false,error:'Google sign-in is not set up on this server.'});
+    const email=await verifyGoogleCredential(req.body?.credential,GOOGLE_LOGIN);
+    res.json({success:true,email,token:createSessionToken(SESSION_SECRET,email)});
+  }catch(error:any){res.status(error.status||502).json({success:false,error:error.status?error.message:'Google sign-in could not be checked. Try again.'});}
+});
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 

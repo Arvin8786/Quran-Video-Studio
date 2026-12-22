@@ -155,6 +155,8 @@ try{
  service=http.createServer((req,res)=>{
   res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');
   if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
+  // The open health check tells the dialog whether to offer Google sign-in; it never carries a key.
+  if(req.url==='/api/health'){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({status:'ok',requiresKey:true,configured:true,googleLogin:null}));return;}
   assert.equal(req.headers.authorization,'Bearer fixture-studio-key');serviceCalls++;
   // A free server: connected at first, then restarted with an empty disk until the browser restores it.
   const facebook={facebook:{id:'facebook',connected:true,accountName:'Fixture Page',handle:'@fixture-page',autoPost:true}};
