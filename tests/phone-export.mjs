@@ -119,6 +119,8 @@ try{
  }
  if(walkSteps){
   // A long verse (Ayat al-Kursi) in a real export: take a frame from the finished file to look at the Arabic.
+  // The lesson list lives on step 1.
+  await click('Choose');await until(()=>evaluate("!!document.querySelector('[aria-label=\"Search lessons\"]')"),'Step 1 did not open');
   await evaluate("(()=>{const input=document.querySelector('[aria-label=\"Search lessons\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'2:255');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
   await until(()=>evaluate("document.querySelectorAll('.lesson-option').length===1"),'Ayat al-Kursi was not found');
   await evaluate("document.querySelector('.lesson-option').click()");await until(()=>contains('Ready: Ayat al-Kursi'),'Ayat al-Kursi did not load');
