@@ -671,6 +671,10 @@ select option { background: var(--surface-2); color: var(--ink) }
   .export-panel .export-mode, .export-panel .export-estimate, .export-panel .result-card { grid-column: 1 }
 }
 @media (max-width: 900px) {
+  .export-panel { display: block }
+  .export-panel > .section-divider { display: block }
+  .export-column { grid-template-columns: 1fr }
+  .caption-panel { padding: 17px }
   .page-content { padding-bottom: calc(104px + env(safe-area-inset-bottom)) }
   .page-heading { margin-bottom: 14px }
   .heading-action { margin-top: 12px }
