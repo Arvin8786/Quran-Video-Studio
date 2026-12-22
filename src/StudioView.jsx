@@ -1,6 +1,6 @@
 import {DIRECT_POSTING} from './service.js';
 import {SHARE_APPS} from './share-links.js';
-import {recorderMime,NATURE_SOUND_OPTIONS,NATURE_LENGTH_OPTIONS,EXPORT_SIZES,exportDimensions,usableExportSize,estimateExportBytes,formatClock,longestExport} from './browser-renderer.js';
+import {recorderMime,NATURE_SOUND_OPTIONS,NATURE_LENGTH_OPTIONS,EXPORT_SIZES,exportDimensions,usableExportSize,estimateExportBytes,formatClock,longestExport,recitationSeconds} from './browser-renderer.js';
 import {googleLoginClientId,renderGoogleButton,exchangeGoogleCredential} from './google-login.js';
 import {SEARCH_PROVIDERS} from './backgrounds.js';
 import React, { useEffect, useRef, useState } from 'react';
@@ -210,6 +210,7 @@ export default function StudioView(props) {
     setNatureUnder,
     capacity,
     prepareExport,
+    knownDurations = {},
     downloadFilename,
     backgroundStatus,
     authForm,
@@ -310,7 +311,7 @@ export default function StudioView(props) {
   };
   const effectiveSize = renderEngine === 'browser' ? usableExportSize(exportSize, exportSupport) : '1080p';
   const canShareFile = typeof navigator !== 'undefined' && !!navigator.share && !!completedAsset && (() => { try { return navigator.canShare?.({ files: [completedAsset.file] }); } catch { return false; } })();
-  const estimatedSeconds = activeMode === 'nature' ? natureDuration : activeMode === 'reflection' ? 15 : Math.max(10, ayahData.length * 12 / processingSpeed);
+  const estimatedSeconds = activeMode === 'nature' ? natureDuration : activeMode === 'reflection' ? 15 : Math.max(5, recitationSeconds(ayahData, knownDurations, processingSpeed));
   const longScene = activeMode === 'nature' && natureDuration > 300;
   const estimatedMB = Math.max(1, Math.round(estimateExportBytes(effectiveSize, estimatedSeconds, longScene) / 1048576));
   const sizeText = megabytes => megabytes >= 1024 ? `${(megabytes / 1024).toFixed(1)} GB` : `${megabytes} MB`;

@@ -113,6 +113,12 @@ export function exportDimensions(size,aspectRatio){
 }
 /** Long scenery videos change slowly, so they get a little over half the bitrate: an hour at 720p is about 1.1 GB, not 1.8 GB. */
 export const exportBitrate=(size,longScene=false)=>Math.round((EXPORT_SIZES.find(([id])=>id===size)||EXPORT_SIZES[0])[3]*(longScene?0.55:1));
+// The quality words a caption uses for the size that was actually exported.
+export const qualityLabel=size=>({'720p':'720p HD','1080p':'1080p Full HD','1440p':'1440p QHD','2160p':'4K Ultra HD'}[size]||size||'1080p Full HD');
+// Recitation length before the audio has loaded: about 0.3 s a letter plus a breath between verses (Ayat al-Kursi, 185 letters, is 60 s with Al-Husary).
+// Verses whose audio has loaded use its real length.
+const arabicLetters=text=>(String(text||'').match(/[\u0621-\u064A\u0671]/g)||[]).length;
+export const recitationSeconds=(verses=[],known={},speed=1)=>verses.reduce((total,verse)=>total+(known[verse.audioUrl]??(arabicLetters(verse.arabic)*0.3+1)),0)/(speed||1);
 export const isLongScene=(mode,seconds)=>mode==='nature'&&seconds>300;
 /** WebCodecs encoder settings to try, best first: H.264 (plays everywhere), then VP9 and AV1 in MP4. */
 export function videoEncoderCandidates(width,height,bitrate){
