@@ -41,7 +41,7 @@ try{
  await send('Runtime.enable');await send('Page.enable');await send('Fetch.enable',{patterns:[{urlPattern:'*'}]});
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:temporary});
  await send('Page.navigate',{url:origin+prefix});
- await until(()=>evaluate("document.body.innerText.includes('Ready')"),'The studio did not load',40000);
+ await until(()=>evaluate("document.body.textContent.includes('Ready')"),'The studio did not load',40000);
  await evaluate("[...document.querySelectorAll('[role=tab]')].find(tab=>tab.getAttribute('aria-label')==='Nature Loop').click()");
  await until(()=>evaluate("!!document.querySelector('[aria-label=\"Nature video length\"]')"),'Nature settings missing');
  await select('Nature video length','3600');await select('Nature soundtrack','stream');
