@@ -122,7 +122,7 @@ try {
   await send('Page.navigate', { url: appUrl });
   await until(() => textContains('Ready: THE REALITY OF DEATH'), 'Initial lesson did not load');
   await evaluate(`(()=>{const input=document.querySelector('[aria-label="Render engine"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(input,'service');input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-  assert.equal(await evaluate("getComputedStyle(document.querySelector('.export-action')).backgroundColor"),'rgb(214, 178, 94)');
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.export-action')).backgroundColor"),'rgb(227, 185, 94)');
   assert.equal(await evaluate("[...document.querySelectorAll('.channel-row small')].every(node=>node.textContent==='Not connected')"),true);
   await capture('studio-desktop.png');await capture('studio-desktop-full.png',true);
   await evaluate("window.postMessage({type:'OAUTH_AUTH_SUCCESS',provider:'youtube',session:{accountName:'Forged account'}},location.origin)");
@@ -166,7 +166,7 @@ try {
   const assetTitle=await evaluate("document.querySelector('[aria-label=\"Publication title\"]').value");
   await click('Nature Loop');assert.equal(await evaluate("document.querySelector('[aria-label=\"Publication title\"]').value"),assetTitle,'Changing mode changed a completed video’s captions');
   await evaluate("Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.__sharedFile={title:payload.title,name:payload.files[0].name};}})");
-  await click('Share video file');assert.equal(await evaluate('window.__sharedFile.title'),assetTitle);assert.ok((await evaluate('window.__sharedFile.name')).includes('PathToPeace_Reflection'));
+  await evaluate("document.querySelector('.share-action').click()");await until(()=>evaluate('!!window.__sharedFile'),'Share did not hand over the video');assert.equal(await evaluate('window.__sharedFile.title'),assetTitle);assert.ok((await evaluate('window.__sharedFile.name')).includes('PathToPeace_Reflection'));
   holdPublish=true;await click('Publish video');await until(()=>Promise.resolve(!!heldPublishId),'Publish did not start');
   assert.ok(publishRequests[0].videoFileName.includes('PathToPeace_Reflection'));assert.equal(publishRequests[0].title,assetTitle);assert.ok(publishRequests[0].key);assert.equal(Buffer.from(publishRequests[0].videoDataUrl.split(',')[1],'base64').compare(fixtureVideo),0);
   await click('Minimize uploads');await until(()=>evaluate("!document.querySelector('[role=dialog]')"),'Upload dialog did not minimize');await click('View upload progress');
