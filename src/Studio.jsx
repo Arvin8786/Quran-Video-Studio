@@ -5,7 +5,7 @@ import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKe
 import {copyText} from './clipboard.js';
 import {DEFAULT_LESSON,TRANSLATION_NAME,lessonQuote,lessonReference,lessonVerses} from './quran-lessons.js';
 import {appLink,shareCaption,SHARE_APPS} from './share-links.js';
-import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,usableExportSize,formatClock} from './browser-renderer.js';
+import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,usableExportSize,formatClock,isLongScene,estimateExportBytes,exportCapacity,longestExport} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
 import { connectYoutube, disconnectYoutube, googleClientId, loadGoogleSignIn, saveGoogleClientId, saveYoutubeProfile, uploadToYoutube, youtubeProfile } from './youtube-direct.js';
 
@@ -736,6 +736,12 @@ export default function App() {
   const [backgroundStatus,setBackgroundStatus]=useState('ready');
   const [natureDuration,setNatureDuration]=useState(600);
   const [natureSound,setNatureSound]=useState('auto');
+  // Nature sound volume (0 to 100) and, for recitations, whether a nature sound plays quietly underneath (off unless chosen).
+  const [natureVolume,setNatureVolume]=useState(()=>{try{const saved=localStorage.getItem('proease_nature_volume');return saved!==null&&Number.isFinite(Number(saved))?Number(saved):80;}catch{return 80;}});
+  const [natureUnder,setNatureUnder]=useState(()=>{try{return localStorage.getItem('proease_nature_under')==='on';}catch{return false;}});
+  useEffect(()=>{try{localStorage.setItem('proease_nature_volume',String(natureVolume));localStorage.setItem('proease_nature_under',natureUnder?'on':'off');}catch{}},[natureVolume,natureUnder]);
+  const [capacity,setCapacity]=useState(null);
+  useEffect(()=>{exportCapacity().then(setCapacity).catch(()=>{});},[]);
   // A nature video needs scenery: start from an ocean scene instead of the plain gradient.
   useEffect(()=>{if(activeMode==='nature'&&selectedVideoUrl==='gradient'){const scene=PRESET_VIDEOS.find(video=>video.category==='sea');if(scene)setSelectedVideoUrl(scene.videoUrl);}},[activeMode]);
   useEffect(()=>{const changed=()=>setServiceVersion(value=>value+1);window.addEventListener('proease-service-change',changed);return()=>window.removeEventListener('proease-service-change',changed);},[]);
@@ -938,11 +944,14 @@ export default function App() {
   // Ambient soundtrack for previews: a calm tone for reflections, the chosen nature sound for scenery.
   const sceneCategory = () => PRESET_VIDEOS.find(video => video.videoUrl === backgroundKindRef.current || video.sources.includes(backgroundKindRef.current))?.category;
   const currentAmbientSound = () => activeModeRef.current === 'nature' ? resolveNatureSound(natureSound, sceneCategory()) : 'drone';
+  const ambientLevel = () => activeModeRef.current === 'nature' ? natureVolume / 100 : 1;
+  // Under a recitation the nature sound stays well below the voice.
+  const underRecitation = () => natureUnder && ['lessons', 'quran'].includes(activeModeRef.current) ? { sound: resolveNatureSound(natureSound, sceneCategory()), level: natureVolume / 100 * 0.3 } : null;
   const playAmbientTone = () => {
     try {
       const ctx = audioCtxRef.current;
       if (!ctx || !masterGainRef.current) return null;
-      const ambient = createAmbient(ctx, masterGainRef.current, currentAmbientSound());
+      const ambient = createAmbient(ctx, masterGainRef.current, currentAmbientSound(), ambientLevel());
       ambient.start(ctx.currentTime + 0.05);
       return { stop: () => { ambient.stop(); setTimeout(() => ambient.disconnect(), 1500); } };
     } catch (e) {
@@ -1555,6 +1564,9 @@ export default function App() {
     if(backendRenderingRef.current||isPlayingRef.current||publishInFlightRef.current)return;
     const verses=['nature','reflection'].includes(activeMode)?[]:[...ayahData];
     if(!verses.length&&!['nature','reflection'].includes(activeMode)){setStatusText('Load the complete Quran selection before exporting.');return;}
+    // A nature video too long for this device's memory or disk is stopped before it starts, with the longest that fits.
+    if(activeMode==='nature'&&capacity){const chosen=exportSupport.fast&&!legacyRecorder()?usableExportSize(exportSize,exportSupport):'1080p',longest=longestExport(capacity,chosen,'nature');
+      if(natureDuration>longest){const minutes=Math.max(1,Math.floor(longest/60)),device=capacity.phone?'phone':'browser';setStatusText(`This ${device} can make nature videos up to about ${minutes} minutes at ${chosen}.`);setShareStatus(`This ${device} can make nature videos up to about ${minutes} minutes at ${chosen}. Pick a shorter length${chosen!=='720p'?' or 720p':''}.`);return;}}
     const controller=new AbortController();renderRequestRef.current=controller;backendRenderingRef.current=true;
     const metadata={...captionsKit,hashtags:[...captionsKit.hashtags]},mode=activeMode,ratio=aspectRatio,background=selectedVideoUrl==='gradient'?'gradient':activeBackgroundRef.current;
     const fast=exportSupport.fast&&!legacyRecorder(),size=fast?usableExportSize(exportSize,exportSupport):'1080p';
@@ -1567,7 +1579,7 @@ export default function App() {
       isRecordingRef.current=true;setIsRecording(true);
       if(background!=='gradient'&&(!background||videoRef.current.readyState<2))throw new Error('The background is not ready. Choose another scene, or Studio gradient, in Scenery.');
       return recordFullVideo({canvas:canvasRef.current,context:audioCtxRef.current,verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,signal:controller.signal,
-        duration:mode==='nature'?natureDuration:15,sound:currentAmbientSound(),onVerse:index=>{onVerse(index);setRenderPhase(`Recording verse ${index+1} of ${verses.length}`);},onProgress:setStatusText});
+        duration:mode==='nature'?natureDuration:15,sound:currentAmbientSound(),level:ambientLevel(),onVerse:index=>{onVerse(index);setRenderPhase(`Recording verse ${index+1} of ${verses.length}`);},onProgress:setStatusText});
     };
     try{
       if(!initAudioBridge())throw new Error('Audio is not supported in this browser.');
@@ -1578,7 +1590,9 @@ export default function App() {
       if(fast){
         const {width,height}=exportDimensions(size,ratio);
         const {renderFastVideo}=await import('./fast-renderer.js');
-        const runFast=software=>renderFastVideo({width,height,bitrate:exportBitrate(size),verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,software,
+        const longScene=isLongScene(mode,natureDuration),seconds=mode==='nature'?natureDuration:15;
+        const runFast=software=>renderFastVideo({width,height,bitrate:exportBitrate(size,longScene),verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,software,
+            level:ambientLevel(),ambientUnder:underRecitation(),estimatedBytes:verses.length?0:estimateExportBytes(size,seconds,longScene),
             duration:mode==='nature'?natureDuration:15,sound:currentAmbientSound(),background:background==='gradient'?{kind:'still'}:{kind:'video',url:background},
             drawOverlay:(index,canvas)=>exportDrawRef.current.overlay(index,canvas),drawStill:(index,canvas)=>exportDrawRef.current.still(index,canvas),
             signal:controller.signal,onVerse,onStats:value=>{stats=value;},onProgress:(fraction,text)=>{setRenderProgress(fraction);const elapsed=(performance.now()-started)/1000;
@@ -1782,6 +1796,8 @@ export default function App() {
     setIsPlaying(true);
     setIsRecording(record);
     if (record) { setIsProcessingComplete(false); setDownloadUrl(''); setRecordedFile(null); }
+    const under = !record && underRecitation();
+    if (under) { try { const bed = createAmbient(ctx, masterGainRef.current, under.sound, under.level); bed.start(ctx.currentTime + 0.05); ambientRef.current = { stop: () => { bed.stop(); setTimeout(() => bed.disconnect(), 1500); } }; } catch { /* preview without the nature bed */ } }
     setCurrentAyahIndex(0);
     currentAyahIndexRef.current = 0;
     verseChangeTimeRef.current = performance.now();
@@ -2495,5 +2511,5 @@ export default function App() {
  canvasRef,videoRef,audioRefA,audioRefB,isBackendRendering,handleBackendVideoRender,startPlaybackOrRecording,stopPlayback,filteredPresets,captionsKit,
  copyToClipboard,publishToConnectedAccounts,handleToggleAutoPost,handleDisconnectSocial,handleVerifyAndSaveToken,handleLaunchOAuthPopup,handleConnectYoutubeDirect,googleClientId,handleNativeShare,handleOpenInApp,
  tikTokCreator,tikTokSettings,setTikTokSettings,renderEngine,setRenderEngine,natureDuration,setNatureDuration,natureSound,setNatureSound,serviceState,serviceVersion,saveServiceConfig,serviceConfig,completedAsset,updateAsset,isPublishing,inspectorTab,setInspectorTab,workspaceTab,setWorkspaceTab,mobileMenuOpen,setMobileMenuOpen,
- setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,exportInfo,prepareExport,downloadFilename,authForm,setAuthForm,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
+ setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,exportInfo,prepareExport,downloadFilename,natureVolume,setNatureVolume,natureUnder,setNatureUnder,capacity,authForm,setAuthForm,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
 }

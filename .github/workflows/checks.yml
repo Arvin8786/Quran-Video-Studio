@@ -45,6 +45,10 @@ jobs:
         run: node tests/phone-export.mjs dist after
         env:
           CHROME_BIN: google-chrome
+      - name: A real one-hour nature video
+        run: node tests/nature-hour.mjs
+        env:
+          CHROME_BIN: google-chrome
       - name: Screenshot 1
         if: always()
         run: node scripts/emit-image.mjs /tmp/phone-1-choose.png
