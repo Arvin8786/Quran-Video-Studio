@@ -86,6 +86,7 @@ try{
   await until(()=>evaluate('!!window.__lastExport'),`${name}: export did not finish`,timeout);
   const result=await evaluate('window.__lastExport');result.wall=(Date.now()-started)/1000;
   results.push(`${label} · ${name}: ${result.wall.toFixed(1)}s from tap to finished video (${result.fast?'fast':'recorded'}, ${result.size}${result.downloadSeconds?`, ${result.downloadSeconds.toFixed(1)}s of it downloading`:''})`);
+  if(result.phases)console.log(`::notice title=Export phases (${label})::${name}: app ${result.seconds?.toFixed?.(1)}s; ready to build after ${await evaluate('window.__exportPrep||0')} ms; ${result.phases.map(([phase,ms])=>`${phase} ${ms}`).join(', ')}`);
   return result;
  };
  if(walkSteps){
@@ -127,7 +128,7 @@ try{
   await exportOnce('Ayat al-Kursi, one long verse');
   const video=await evaluate("(async()=>{const response=await fetch(document.querySelector('.result-video').src);const bytes=new Uint8Array(await response.arrayBuffer());let text='';for(let index=0;index<bytes.length;index+=32768)text+=String.fromCharCode(...bytes.subarray(index,index+32768));return btoa(text);})()");
   fs.writeFileSync('/tmp/phone-long-verse.mp4',Buffer.from(video,'base64'));
-  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss','3','-i','/tmp/phone-long-verse.mp4','-frames:v','1','-q:v','5','/tmp/phone-5-frame.jpg']);
+  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss','3','-i','/tmp/phone-long-verse.mp4','-frames:v','1','-vf','scale=540:-2','-q:v','7','/tmp/phone-5-frame.jpg']);
  }
  // The same lesson over the plain gradient: no scene to download.
  await evaluate("(()=>{const tab=[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent.trim()==='Scenery');tab?.click();})()");await delay(300);

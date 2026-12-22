@@ -67,9 +67,20 @@ const RECITERS_METADATA = {
   }
 };
 
-// Helper for Canvas Text Wrapping
+// Helper for Canvas Text Wrapping. Measuring Arabic means shaping it, which is slow for a long verse, and the preview
+// redraws 30 times a second, so each result is remembered by its font, width and text.
+const wrapCache = new Map();
 function getWrappedLines(ctx, text, maxWidth) {
   if (!text) return [];
+  const key = `${ctx.font}|${Math.round(maxWidth)}|${text}`;
+  const known = wrapCache.get(key);
+  if (known) return known;
+  const lines = wrapLines(ctx, text, maxWidth);
+  wrapCache.set(key, lines);
+  if (wrapCache.size > 400) wrapCache.delete(wrapCache.keys().next().value);
+  return lines;
+}
+function wrapLines(ctx, text, maxWidth) {
   const words = text.split(' ');
   let lines = [];
   let currentLine = words[0] || '';
@@ -1605,6 +1616,7 @@ export default function App() {
       let blob,usedSize=size;
       if(fast){
         const {width,height}=exportDimensions(size,ratio);
+        window.__exportPrep=Math.round(performance.now()-started);
         const {renderFastVideo}=await import('./fast-renderer.js');
         const longScene=isLongScene(mode,natureDuration),seconds=mode==='nature'?natureDuration:15;
         const runFast=software=>renderFastVideo({width,height,bitrate:exportBitrate(size,longScene),verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,software,
@@ -1632,7 +1644,7 @@ export default function App() {
       const url=URL.createObjectURL(file);setDownloadUrl(url);setDownloadFilename(file.name);setIsProcessingComplete(true);
       const asset=saveCompletedVideo(file,metadata,mode,ratio);setRenderPhase('Full video ready');setRenderProgress(1);
       setStatusText(`Full ${usedSize} video ready in ${formatClock(seconds)}. Every selected verse is included.`);
-      const info={engine,why,seconds,size:usedSize,encoder:stats?.encoder||'',downloadSeconds:stats?.downloadSeconds||0,buildSeconds:stats?.buildSeconds||0};
+      const info={engine,why,seconds,size:usedSize,encoder:stats?.encoder||'',downloadSeconds:stats?.downloadSeconds||0,buildSeconds:stats?.buildSeconds||0,phases:stats?.phases||[]};
       setExportInfo(info);
       window.__lastExport={seconds,size:usedSize,fast:engine==='fast',bytes:file.size,...info};
       // Phones that can share files keep the video on screen with Share and Save buttons; a surprise download prompt
