@@ -217,7 +217,8 @@ async function ensureAudioEncoder() {
 export async function renderFastVideo({ width, height, bitrate, verses = [], getBuffer, speed = 1, duration = 15, sound = 'drone', background,
   drawOverlay, drawStill, signal, software = false, onVerse = () => {}, onProgress = () => {}, onStats = () => {} }) {
   const check = () => { if (signal?.aborted) throw abortError(); };
-  const began = performance.now(), stats = { encoder: software ? 'software' : 'hardware', downloadSeconds: 0, buildSeconds: 0 };
+  const began = performance.now(), stats = { encoder: software ? 'software' : 'hardware', downloadSeconds: 0, buildSeconds: 0, phases: [] };
+  const mark = name => stats.phases.push([name, Math.round(performance.now() - began)]);
   // Everything the video needs starts downloading at once: the scene and every verse, six at a time.
   // Before, the scene finished first and each verse waited for the one before it, which is slow on a phone connection.
   const sceneDownload = background.kind === 'video' ? prefetchBackground(background.url) : null;
@@ -233,12 +234,13 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
   const audioCodec = await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: SAMPLE_RATE, bitrate: AUDIO_BITRATE });
   if (!audioCodec) throw Object.assign(new Error('This browser cannot encode audio for video export.'), { unsupported: true });
   check();
+  mark('encoders chosen');
   if (!/prefer-hardware/.test(encoderChoice.config.hardwareAcceleration || '')) stats.encoder = 'software';
   stats.codec = encoderChoice.name;
   let scenery = null;
   if (background.kind === 'video') { onProgress(0, 'Downloading the scene'); scenery = await openBackground(background.url, width, height, signal); }
   if (verses.length) { onProgress(0, 'Downloading the recitation'); await raceAbort(getBuffer(verses[0].audioUrl).catch(() => null), signal); }
-  stats.downloadSeconds = (performance.now() - began) / 1000;
+  stats.downloadSeconds = (performance.now() - began) / 1000; mark('downloads ready');
   const expectedSeconds = verses.length ? verses.length * 12 / speed : duration;
   const sink = await createTarget(expectedSeconds > 600);
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: sink.fastStart }), target: sink.target });
@@ -307,11 +309,11 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
         const buffer = await raceAbort(getBuffer(verses[index].audioUrl), signal);
         check();
         if (!buffer) throw new Error(`Recitation verse ${index + 1} could not be loaded. No incomplete video was saved.`);
-        const pcm = await verseAudio(buffer, speed);
-        onVerse(index); showVerse(index);
+        const pcm = await verseAudio(buffer, speed); mark(`verse ${index + 1} sound`);
+        onVerse(index); showVerse(index); mark(`verse ${index + 1} text drawn`);
         await audioSource.add(pcm);
         time += pcm.duration;
-        await videoUntil(time);
+        await videoUntil(time); mark(`verse ${index + 1} picture`);
         onProgress((index + 1) / verses.length, `Created ${index + 1} of ${verses.length} verses`);
       }
     } else {
@@ -326,7 +328,7 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
     }
     await encoder.flush(); await write(); encoder.close();
     check();
-    onProgress(1, 'Saving the video file');
+    mark('encoded'); onProgress(1, 'Saving the video file');
     await output.finalize();
     const file = await sink.finish();
     stats.buildSeconds = (performance.now() - began) / 1000 - stats.downloadSeconds;

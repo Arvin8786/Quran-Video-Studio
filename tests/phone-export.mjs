@@ -86,6 +86,7 @@ try{
   await until(()=>evaluate('!!window.__lastExport'),`${name}: export did not finish`,timeout);
   const result=await evaluate('window.__lastExport');result.wall=(Date.now()-started)/1000;
   results.push(`${label} · ${name}: ${result.wall.toFixed(1)}s from tap to finished video (${result.fast?'fast':'recorded'}, ${result.size}${result.downloadSeconds?`, ${result.downloadSeconds.toFixed(1)}s of it downloading`:''})`);
+  if(result.phases)console.log(`::notice title=Export phases (${label})::${name}: app ${result.seconds?.toFixed?.(1)}s; ready to build after ${await evaluate('window.__exportPrep||0')} ms; ${result.phases.map(([phase,ms])=>`${phase} ${ms}`).join(', ')}`);
   return result;
  };
  if(walkSteps){
