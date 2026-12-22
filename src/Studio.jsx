@@ -1549,9 +1549,12 @@ export default function App() {
       try { drawFrame(true, verseIndex); return canvas.toDataURL('image/png'); }
       finally { drawFrame(); }
     };
+    // A hidden preview (another step on a phone) is not drawn, unless it is being recorded: drawing a long verse with
+    // its glow 30 times a second keeps a phone busy for nothing.
+    const previewVisible = () => isRecordingRef.current || canvas.offsetParent !== null;
     const render = () => {
       if (!isAlive) return;
-      if (!backendRenderingRef.current || isRecordingRef.current) drawFrame();
+      if ((!backendRenderingRef.current || isRecordingRef.current) && previewVisible()) drawFrame();
       animationFrameIdRef.current = requestAnimationFrame(render);
     };
 
@@ -1559,7 +1562,7 @@ export default function App() {
 
     if (renderHeartbeatRef.current) clearInterval(renderHeartbeatRef.current);
     renderHeartbeatRef.current = setInterval(() => {
-      if ((!backendRenderingRef.current || isRecordingRef.current) && Date.now() - lastPaintTime > 45) {
+      if ((!backendRenderingRef.current || isRecordingRef.current) && previewVisible() && Date.now() - lastPaintTime > 45) {
         drawFrame();
       }
     }, 33);
