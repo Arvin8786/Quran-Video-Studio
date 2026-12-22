@@ -72,6 +72,8 @@ try{
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
  await send('Emulation.setUserAgentOverride',{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'});
+ // A stand-in for the phone's share menu, present from the start as on a real phone, so the button reads "Share video".
+ if(walkSteps)await send('Page.addScriptToEvaluateOnNewDocument',{source:"window.__shared=null;Object.defineProperty(navigator,'canShare',{configurable:true,value:data=>!!data?.files?.length});Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__shared={files:data.files.map(file=>[file.name,file.type,file.size]),text:data.text||''};}});"});
  await send('Page.navigate',{url:origin+prefix});
  await until(()=>contains('Ready: THE REALITY OF DEATH'),'The studio did not load',40000);
  await send('Emulation.setCPUThrottlingRate',{rate:CPU_SLOWDOWN});
@@ -108,13 +110,22 @@ try{
   assert.equal(await visible('.share-action'),true,'The Share button is not shown on the finished video');
   assert.equal(await visible('.result-video'),true,'The finished video is not playable on the page');
   // Stand in for the phone's share menu and check that the video file itself is handed over.
-  await evaluate("window.__shared=null;navigator.canShare=data=>!!data?.files?.length;navigator.share=async data=>{window.__shared={files:data.files.map(file=>[file.name,file.type,file.size]),text:data.text||''};}");
-  await evaluate('window.dispatchEvent(new Event("resize"))');await delay(300);
-  await click('Share video').catch(()=>click('Save video'));
+  assert.equal(await evaluate("document.querySelector('.share-action').textContent.trim()"),'Share video','The main button should read Share video on a phone that can share files');
+  await click('Share video');
   await until(()=>evaluate('!!window.__shared'),'Share did not hand the video to the share menu');
   const shared=await evaluate('window.__shared');assert.equal(shared.files.length,1);assert.equal(shared.files[0][1],'video/mp4');assert.ok(shared.files[0][2]>10000);
   await evaluate("document.querySelector('.result-card').scrollIntoView({block:'start'})");await delay(400);await shot('4-finished');
   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'The finished video card overflows a phone');
+ }
+ if(walkSteps){
+  // A long verse (Ayat al-Kursi) in a real export: take a frame from the finished file to look at the Arabic.
+  await evaluate("(()=>{const input=document.querySelector('[aria-label=\"Search lessons\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'2:255');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await until(()=>evaluate("document.querySelectorAll('.lesson-option').length===1"),'Ayat al-Kursi was not found');
+  await evaluate("document.querySelector('.lesson-option').click()");await until(()=>contains('Ready: Ayat al-Kursi'),'Ayat al-Kursi did not load');
+  await exportOnce('Ayat al-Kursi, one long verse');
+  const video=await evaluate("(async()=>{const response=await fetch(document.querySelector('.result-video').src);const bytes=new Uint8Array(await response.arrayBuffer());let text='';for(let index=0;index<bytes.length;index+=32768)text+=String.fromCharCode(...bytes.subarray(index,index+32768));return btoa(text);})()");
+  fs.writeFileSync('/tmp/phone-long-verse.mp4',Buffer.from(video,'base64'));
+  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss','3','-i','/tmp/phone-long-verse.mp4','-frames:v','1','-q:v','5','/tmp/phone-5-frame.jpg']);
  }
  // The same lesson over the plain gradient: no scene to download.
  await evaluate("(()=>{const tab=[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent.trim()==='Scenery');tab?.click();})()");await delay(300);
