@@ -96,6 +96,11 @@ try{
  await chooseSize('1080p');
  const after=await exportAndWait();assert.equal(after.fast,true,'The fast renderer was not used in Chrome');
  await until(()=>contains('video ready in'),'Full export did not finish');
+ // Open-in-app buttons: five apps; on a computer they open the website in a new tab.
+ assert.deepEqual(await evaluate("[...document.querySelectorAll('.app-share-button')].map(button=>button.lastChild.textContent.trim())"),['TikTok','Facebook','YouTube','Instagram','Threads','Muse']);
+ await evaluate("window.__opened=[];window.open=url=>{window.__opened.push(url);return null;}");
+ await click('Threads');await until(()=>evaluate('window.__opened.length===1'),'Threads button did not open anything');
+ assert.match(await evaluate('window.__opened[0]'),/^https:\/\/www\.threads\.com\//);
  const file=await newExport(/_Full_1080p\./);const {media,video,sound}=inspect(file);
  assert.equal(video.width,1920);assert.equal(video.height,1080);assert.ok(sound,'Recitation audio is missing');
  assert.ok(Number(media.format.duration)>=4.15,`Full seven-verse audio was cut short: ${media.format.duration}s`);

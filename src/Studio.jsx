@@ -3,6 +3,7 @@ import StudioView from './StudioView.jsx';
 import {DIRECT_POSTING,apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfig,saveServiceConfig,writeSessionVault} from './service.js';
 import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
 import {copyText} from './clipboard.js';
+import {appLink,shareCaption,SHARE_APPS} from './share-links.js';
 import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,formatClock} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
 import { connectYoutube, disconnectYoutube, googleClientId, loadGoogleSignIn, saveGoogleClientId, saveYoutubeProfile, uploadToYoutube, youtubeProfile } from './youtube-direct.js';
@@ -2597,6 +2598,25 @@ export default function App() {
     }
   };
 
+  // Copies the caption for the chosen app, then opens that app on a phone (or its website on a computer).
+  const handleOpenInApp = async (platform) => {
+    const metadata = completedAssetRef.current?.metadata || captionsKit;
+    const copied = await copyToClipboard(shareCaption(platform, metadata), `app-${platform}`);
+    const name = SHARE_APPS.find(([id]) => id === platform)?.[1] || platform;
+    const link = appLink(platform, navigator.userAgent, navigator.maxTouchPoints);
+    setShareStatus(link.kind === 'desktop'
+      ? `${copied ? 'Caption copied. ' : ''}Opening ${name} in a new tab. Upload the downloaded video there.`
+      : `${copied ? 'Caption copied. ' : ''}Opening ${name}. Choose your saved video there, then paste the caption.`);
+    // Muse has no published app address: its normal web address opens the app on a phone that has it, so open it in a new tab and keep this page.
+    if (link.kind === 'desktop' || link.universal) window.open(link.url, '_blank', 'noopener');
+    else {
+      window.location.href = link.url;
+      // An iPhone without the app stays on this page; send it to the website instead.
+      if (link.kind === 'ios') setTimeout(() => { if (document.visibilityState === 'visible') window.open(link.web, '_blank', 'noopener'); }, 1800);
+    }
+    setTimeout(() => setShareStatus(''), 6000);
+  };
+
   const handleDirectShare = async (platform) => {
     if (platform === 'youtube') {
       if (!await copyToClipboard(`${captionsKit.title}\n\n${captionsKit.description}`, 'copyYT')) return;
@@ -2619,7 +2639,7 @@ export default function App() {
  downloadUrl,aspectRatio,setAspectRatio,copiedField,shareStatus,setShareStatus,showAiModal,setShowAiModal,logoUrl,setLogoUrl,
  bgTab,setBgTab,searchKeys,updateSearchKey,searchQuery,setSearchQuery,searchResults,searching,runBackgroundSearch,
  canvasRef,videoRef,audioRefA,audioRefB,isBackendRendering,handleBackendVideoRender,startPlaybackOrRecording,stopPlayback,filteredLessons,filteredPresets,captionsKit,
- copyToClipboard,publishToConnectedAccounts,handleToggleAutoPost,handleDisconnectSocial,handleVerifyAndSaveToken,handleLaunchOAuthPopup,handleConnectYoutubeDirect,googleClientId,handleNativeShare,
+ copyToClipboard,publishToConnectedAccounts,handleToggleAutoPost,handleDisconnectSocial,handleVerifyAndSaveToken,handleLaunchOAuthPopup,handleConnectYoutubeDirect,googleClientId,handleNativeShare,handleOpenInApp,
  tikTokCreator,tikTokSettings,setTikTokSettings,renderEngine,setRenderEngine,natureDuration,setNatureDuration,natureSound,setNatureSound,serviceState,serviceVersion,saveServiceConfig,serviceConfig,completedAsset,updateAsset,isPublishing,inspectorTab,setInspectorTab,workspaceTab,setWorkspaceTab,mobileMenuOpen,setMobileMenuOpen,
  setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,authForm,setAuthForm,QURAN_LESSONS,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
 }
