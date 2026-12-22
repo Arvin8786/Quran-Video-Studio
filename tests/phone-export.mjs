@@ -62,7 +62,7 @@ try{
  // textContent, not innerText: on a phone the preview's status line sits on step 2 and is hidden on step 1.
  const contains=text=>evaluate(`(document.body?.textContent||'').includes(${JSON.stringify(text)})`);
  const visible=selector=>evaluate(`(()=>{const node=document.querySelector(${JSON.stringify(selector)});if(!node)return false;const box=node.getBoundingClientRect();return box.width>0&&box.height>0;})()`);
- const shot=async name=>{const image=await send('Page.captureScreenshot',{format:'png'});const file=`/tmp/phone-${name}.png`;fs.writeFileSync(file,Buffer.from(image.data,'base64'));};
+ const shot=async name=>{for(const [format,extension] of [['png','png'],['jpeg','jpg']]){const image=await send('Page.captureScreenshot',format==='jpeg'?{format,quality:62}:{format});fs.writeFileSync(`/tmp/phone-${name}.${extension}`,Buffer.from(image.data,'base64'));}};
  await send('Runtime.enable');await send('Page.enable');await send('Network.enable');
  // No browser cache, so every export really downloads its scene and recitation, as on a first visit.
  await send('Network.setCacheDisabled',{cacheDisabled:true});await send('Fetch.enable',{patterns:[{urlPattern:'*'}]});
