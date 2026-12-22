@@ -59,10 +59,13 @@ try{
  });
  const evaluate=async expression=>{const result=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});if(result.exceptionDetails)throw new Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
  const click=text=>evaluate(`(()=>{const buttons=[...document.querySelectorAll('button')].filter(button=>button.offsetParent!==null);const button=buttons.find(b=>b.getAttribute('aria-label')===${JSON.stringify(text)})||buttons.find(b=>b.textContent.trim()===${JSON.stringify(text)})||buttons.find(b=>b.textContent.includes(${JSON.stringify(text)}));if(!button)throw new Error('Missing visible button: '+${JSON.stringify(text)});if(button.disabled)throw new Error('Disabled button: '+${JSON.stringify(text)});button.click();})()`);
- const contains=text=>evaluate(`(document.body?.innerText||'').includes(${JSON.stringify(text)})`);
+ // textContent, not innerText: on a phone the preview's status line sits on step 2 and is hidden on step 1.
+ const contains=text=>evaluate(`(document.body?.textContent||'').includes(${JSON.stringify(text)})`);
  const visible=selector=>evaluate(`(()=>{const node=document.querySelector(${JSON.stringify(selector)});if(!node)return false;const box=node.getBoundingClientRect();return box.width>0&&box.height>0;})()`);
  const shot=async name=>{const image=await send('Page.captureScreenshot',{format:'png'});const file=`/tmp/phone-${name}.png`;fs.writeFileSync(file,Buffer.from(image.data,'base64'));};
- await send('Runtime.enable');await send('Page.enable');await send('Fetch.enable',{patterns:[{urlPattern:'*'}]});
+ await send('Runtime.enable');await send('Page.enable');await send('Network.enable');
+ // No browser cache, so every export really downloads its scene and recitation, as on a first visit.
+ await send('Network.setCacheDisabled',{cacheDisabled:true});await send('Fetch.enable',{patterns:[{urlPattern:'*'}]});
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:temporary});
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
