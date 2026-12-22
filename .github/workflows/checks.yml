@@ -30,6 +30,23 @@ jobs:
       - run: npm run test:pages
         env:
           CHROME_BIN: google-chrome
+      - name: Build the version on main, to time it the same way
+        continue-on-error: true
+        run: |
+          git fetch --depth=1 origin main
+          git worktree add /tmp/before FETCH_HEAD
+          cd /tmp/before && npm ci --no-audit --no-fund && VITE_STATIC=true VITE_BASE_PATH=/Quran-Video-Studio/ npm run build
+      - name: Phone-sized export timing, before (main)
+        continue-on-error: true
+        timeout-minutes: 20
+        run: node tests/phone-export.mjs /tmp/before/dist before
+        env:
+          CHROME_BIN: google-chrome
+      - name: Phone-sized export, steps and Share, after (this change)
+        timeout-minutes: 20
+        run: node tests/phone-export.mjs dist after
+        env:
+          CHROME_BIN: google-chrome
       - name: Upload interface screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -38,4 +55,46 @@ jobs:
           path: |
             /tmp/studio-*.png
             /tmp/quran-pages-desktop.png
+            /tmp/phone-*.png
+            /tmp/phone-*.jpg
+            /tmp/phone-long-verse.mp4
+          if-no-files-found: ignore
+  screenshots:
+    # Prints each phone screenshot as annotations, one job per picture, so they can be read without the artifact.
+    needs: [test, webkit]
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: [phone-1-choose, phone-2-style, phone-3-export, phone-4-finished, phone-5-frame, webkit-new, webkit-live]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: shots
+          merge-multiple: true
+      - run: node scripts/emit-image.mjs shots/${{ matrix.image }}.png 0
+      - run: node scripts/emit-image.mjs shots/${{ matrix.image }}.png 1
+      - run: node scripts/emit-image.mjs shots/${{ matrix.image }}.png 2
+  webkit:
+    # Safari's engine on Linux. It shows which export path WebKit takes; it is not an iPhone.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - run: VITE_STATIC=true VITE_BASE_PATH=/Quran-Video-Studio/ npm run build
+      - run: npm install --no-save playwright@latest && npx playwright install --with-deps webkit
+      - run: node tests/webkit-export.mjs dist
+      - name: Upload WebKit pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-pictures
+          path: /tmp/webkit-*.jpg
           if-no-files-found: ignore

@@ -5,7 +5,7 @@ import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKe
 import {copyText} from './clipboard.js';
 import {DEFAULT_LESSON,TRANSLATION_NAME,lessonQuote,lessonReference,lessonVerses} from './quran-lessons.js';
 import {appLink,shareCaption,SHARE_APPS} from './share-links.js';
-import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,formatClock} from './browser-renderer.js';
+import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,usableExportSize,formatClock} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
 import { connectYoutube, disconnectYoutube, googleClientId, loadGoogleSignIn, saveGoogleClientId, saveYoutubeProfile, uploadToYoutube, youtubeProfile } from './youtube-direct.js';
 
@@ -67,9 +67,20 @@ const RECITERS_METADATA = {
   }
 };
 
-// Helper for Canvas Text Wrapping
+// Helper for Canvas Text Wrapping. Measuring Arabic means shaping it, which is slow for a long verse, and the preview
+// redraws 30 times a second, so each result is remembered by its font, width and text.
+const wrapCache = new Map();
 function getWrappedLines(ctx, text, maxWidth) {
   if (!text) return [];
+  const key = `${ctx.font}|${Math.round(maxWidth)}|${text}`;
+  const known = wrapCache.get(key);
+  if (known) return known;
+  const lines = wrapLines(ctx, text, maxWidth);
+  wrapCache.set(key, lines);
+  if (wrapCache.size > 400) wrapCache.delete(wrapCache.keys().next().value);
+  return lines;
+}
+function wrapLines(ctx, text, maxWidth) {
   const words = text.split(' ');
   let lines = [];
   let currentLine = words[0] || '';
@@ -500,6 +511,21 @@ const DEFAULT_SOCIAL_CHANNELS = [
   }
 ];
 
+// Every letter and mark of the Quran is drawn with the bundled Amiri font. If it has not loaded, the canvas would
+// fall back to a system font that can drop letters, so nothing is drawn into a video until it has.
+const QURAN_FONT_SAMPLE = 'وَجَآءَتۡ سَكۡرَةُ ٱلۡمَوۡتِ بِٱلۡحَقِّۖ ۝١٩';
+let quranFontReady = null;
+export function ensureQuranFont() {
+  if (!document.fonts?.load) return Promise.resolve();
+  quranFontReady ??= Promise.all(['bold', 'normal'].map(weight => document.fonts.load(`${weight} 48px 'Amiri'`, QURAN_FONT_SAMPLE)))
+    .then(([bold, regular]) => {
+      if (!bold?.length || !regular?.length) throw new Error('missing');
+    })
+    .catch(() => { quranFontReady = null; throw new Error('The Quran font did not load, so no video was made. Check your connection and try again.'); });
+  return quranFontReady;
+}
+/** Whether this browser can hand a video file to the phone's share menu. */
+const canShareFiles = file => { try { return !!(navigator.share && navigator.canShare?.({ files: [file] })); } catch { return false; } };
 export default function App() {
   const [activeMode, setActiveMode] = useState('lessons'); // 'quran' | 'lessons' | 'reflection' | 'nature'
   const [reflectionQuote, setReflectionQuote] = useState('I feel overwhelmed by stress, like everyone else is moving forward while my prayers feel delayed.');
@@ -729,6 +755,10 @@ export default function App() {
   const [exportSize,setExportSizeState]=useState(()=>{try{return EXPORT_SIZES.some(([id])=>id===localStorage.getItem('proease_export_size'))?localStorage.getItem('proease_export_size'):'720p';}catch{return '1080p';}});
   const setExportSize=value=>{setExportSizeState(value);try{localStorage.setItem('proease_export_size',value);}catch{}};
   const [exportSupport,setExportSupport]=useState({fast:false,sizes:{},checked:false});
+  // How the last export was made (fast or recorded, and why), shown under the finished video.
+  const [exportInfo,setExportInfo]=useState(null);
+  // Start loading the Quran font straight away; the preview's drawing loop picks it up once it is ready.
+  useEffect(()=>{ensureQuranFont().catch(error=>setStatusText(error.message));},[]);
   const [backgroundStatus,setBackgroundStatus]=useState('ready');
   const [natureDuration,setNatureDuration]=useState(600);
   const [natureSound,setNatureSound]=useState('auto');
@@ -1510,9 +1540,12 @@ export default function App() {
       try { drawFrame(true, verseIndex); return canvas.toDataURL('image/png'); }
       finally { drawFrame(); }
     };
+    // A hidden preview (another step on a phone) is not drawn, unless it is being recorded: drawing a long verse with
+    // its glow 30 times a second keeps a phone busy for nothing.
+    const previewVisible = () => isRecordingRef.current || canvas.offsetParent !== null;
     const render = () => {
       if (!isAlive) return;
-      if (!backendRenderingRef.current || isRecordingRef.current) drawFrame();
+      if ((!backendRenderingRef.current || isRecordingRef.current) && previewVisible()) drawFrame();
       animationFrameIdRef.current = requestAnimationFrame(render);
     };
 
@@ -1520,7 +1553,7 @@ export default function App() {
 
     if (renderHeartbeatRef.current) clearInterval(renderHeartbeatRef.current);
     renderHeartbeatRef.current = setInterval(() => {
-      if ((!backendRenderingRef.current || isRecordingRef.current) && Date.now() - lastPaintTime > 45) {
+      if ((!backendRenderingRef.current || isRecordingRef.current) && previewVisible() && Date.now() - lastPaintTime > 45) {
         drawFrame();
       }
     }, 33);
@@ -1553,9 +1586,10 @@ export default function App() {
     if(!verses.length&&!['nature','reflection'].includes(activeMode)){setStatusText('Load the complete Quran selection before exporting.');return;}
     const controller=new AbortController();renderRequestRef.current=controller;backendRenderingRef.current=true;
     const metadata={...captionsKit,hashtags:[...captionsKit.hashtags]},mode=activeMode,ratio=aspectRatio,background=selectedVideoUrl==='gradient'?'gradient':activeBackgroundRef.current;
-    const fast=exportSupport.fast&&!legacyRecorder(),size=fast&&exportSupport.sizes[exportSize]?exportSize:'1080p';
+    const fast=exportSupport.fast&&!legacyRecorder(),size=fast?usableExportSize(exportSize,exportSupport):'1080p';
+    let engine=fast?'fast':'recording',why=fast?'':(legacyRecorder()?'Real-time recording is switched on for this browser.':exportSupport.reason||'');let stats=null;
     if(autoPostTimerRef.current)clearTimeout(autoPostTimerRef.current);
-    setIsBackendRendering(true);setIsProcessingComplete(false);setRecordedFile(null);setCurrentAyahIndex(0);setRenderPhase('Preparing your video');setRenderProgress(0);setDownloadUrl('');completedAssetRef.current=null;setCompletedAsset(null);
+    setIsBackendRendering(true);setIsProcessingComplete(false);setRecordedFile(null);setExportInfo(null);setCurrentAyahIndex(0);setRenderPhase('Preparing your video');setRenderProgress(0);setDownloadUrl('');completedAssetRef.current=null;setCompletedAsset(null);
     const started=performance.now();
     const onVerse=index=>{currentAyahIndexRef.current=index;setCurrentAyahIndex(index);setRenderPhase(`Creating verse ${index+1} of ${verses.length}`);};
     const record=async()=>{
@@ -1568,15 +1602,17 @@ export default function App() {
       if(!initAudioBridge())throw new Error('Audio is not supported in this browser.');
       await audioCtxRef.current.resume();
       await document.fonts.ready;
+      await ensureQuranFont();
       if(logoUrl&&!logoImgObjRef.current)throw new Error('The logo is still loading. Wait a moment or choose another image.');
       let blob,usedSize=size;
       if(fast){
         const {width,height}=exportDimensions(size,ratio);
+        window.__exportPrep=Math.round(performance.now()-started);
         const {renderFastVideo}=await import('./fast-renderer.js');
         const runFast=software=>renderFastVideo({width,height,bitrate:exportBitrate(size),verses,getBuffer:preloadAudioBuffer,speed:processingSpeed,software,
             duration:mode==='nature'?natureDuration:15,sound:currentAmbientSound(),background:background==='gradient'?{kind:'still'}:{kind:'video',url:background},
             drawOverlay:(index,canvas)=>exportDrawRef.current.overlay(index,canvas),drawStill:(index,canvas)=>exportDrawRef.current.still(index,canvas),
-            signal:controller.signal,onVerse,onProgress:(fraction,text)=>{setRenderProgress(fraction);const elapsed=(performance.now()-started)/1000;
+            signal:controller.signal,onVerse,onStats:value=>{stats=value;},onProgress:(fraction,text)=>{setRenderProgress(fraction);const elapsed=(performance.now()-started)/1000;
               setStatusText(fraction>0.05&&fraction<1?`${text} · about ${formatClock(elapsed/fraction-elapsed)} left`:text);}});
         const cancelled=error=>error.name==='AbortError'||controller.signal.aborted;
         try{blob=await runFast(false);}
@@ -1588,7 +1624,7 @@ export default function App() {
           catch(retryError){
             if(cancelled(retryError))throw new DOMException('Cancelled','AbortError');
             console.warn('Fast export failed, recording instead.',retryError);
-            setStatusText(`Fast export could not finish (${retryError.message}). Recording in real time instead, so this takes as long as the video.`);usedSize='1080p';blob=await record();
+            setStatusText(`Fast export could not finish (${retryError.message}). Recording in real time instead, so this takes as long as the video.`);usedSize='1080p';engine='recording';why=`Fast export stopped on this device (${retryError.message}), so it was recorded in real time.`;blob=await record();
           }
         }
       }else blob=await record();
@@ -1597,8 +1633,13 @@ export default function App() {
       const url=URL.createObjectURL(file);setDownloadUrl(url);setDownloadFilename(file.name);setIsProcessingComplete(true);
       const asset=saveCompletedVideo(file,metadata,mode,ratio);setRenderPhase('Full video ready');setRenderProgress(1);
       setStatusText(`Full ${usedSize} video ready in ${formatClock(seconds)}. Every selected verse is included.`);
-      window.__lastExport={seconds,size:usedSize,fast:fast&&!isRecordingRef.current,bytes:file.size};
-      const link=document.createElement('a');link.href=url;link.download=file.name;link.click();queueAutoPost(asset);
+      const info={engine,why,seconds,size:usedSize,encoder:stats?.encoder||'',downloadSeconds:stats?.downloadSeconds||0,buildSeconds:stats?.buildSeconds||0,phases:stats?.phases||[]};
+      setExportInfo(info);
+      window.__lastExport={seconds,size:usedSize,fast:engine==='fast',bytes:file.size,...info};
+      // Phones that can share files keep the video on screen with Share and Save buttons; a surprise download prompt
+      // there gets in the way. Computers still download it straight away.
+      if(!canShareFiles(file)){const link=document.createElement('a');link.href=url;link.download=file.name;link.click();}
+      queueAutoPost(asset);
     }catch(error){setStatusText(error.name==='AbortError'?'Video processing cancelled.':error.message);}
     finally{isRecordingRef.current=false;backendRenderingRef.current=false;renderRequestRef.current=null;setIsRecording(false);setIsBackendRendering(false);}
   };
@@ -1656,6 +1697,7 @@ export default function App() {
         ? await readVideoDataUrl(await (await fetch(selectedVideoUrl)).blob())
         : undefined;
       await document.fonts.ready;
+      await ensureQuranFont();
       if (logoUrl && !logoImgObjRef.current) throw new Error('The logo is still loading. Wait a moment or choose another image.');
       const overlays = [];
       const count = activeMode === 'nature' || activeMode === 'reflection' ? 1 : ayahData.length;
@@ -2416,19 +2458,30 @@ export default function App() {
     }
   };
 
+  // Shares the finished video through the phone's own share menu (Save Video, TikTok, Instagram, WhatsApp…).
+  // Only the file is shared: some apps drop a video that comes with text, so the caption is copied separately.
+  // Must run straight from a tap; after a long export the browser needs a fresh one, which is why this is a button.
   const handleNativeShare = async () => {
     const asset = completedAssetRef.current;
     if (!asset?.file) { setShareStatus('Export a video before sharing it.'); return; }
-    const payload = { files: [asset.file], title: asset.metadata.title, text: asset.metadata.hashtags.slice(0, 5).join(' ') };
-    try {
-      if (!navigator.share || !navigator.canShare?.({ files: payload.files })) {
-        setShareStatus('This browser cannot share video files directly. Download the MP4 and upload it to your platform.'); return;
-      }
-      await navigator.share(payload);
-      setShareStatus('Video shared successfully.');
-    } catch (error) {
-      if (error.name !== 'AbortError') setShareStatus('The video could not be shared. Download the MP4 to upload it manually.');
+    if (!canShareFiles(asset.file)) {
+      const link = document.createElement('a'); link.href = downloadUrl || URL.createObjectURL(asset.file); link.download = asset.file.name; link.click();
+      setShareStatus('This browser cannot share video files, so the video was saved to your downloads instead.'); return;
     }
+    try {
+      await navigator.share({ files: [asset.file], title: asset.metadata.title });
+      setShareStatus('');
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      setShareStatus(error.name === 'NotAllowedError' ? 'Your phone needs one more tap to share. Tap Share video again.' : 'The video could not be shared. Tap Save video, then upload it from your gallery.');
+    }
+  };
+  // Starts downloading what an export needs while the person looks at the export step, so pressing Export is quicker.
+  const prepareExport = () => {
+    if (!exportSupport.fast || backendRenderingRef.current) return;
+    const background = selectedVideoUrl === 'gradient' ? '' : activeBackgroundRef.current;
+    if (background && !background.startsWith('blob:')) import('./fast-renderer.js').then(module => module.prefetchBackground(background)?.catch(() => {})).catch(() => {});
+    for (const verse of (['nature', 'reflection'].includes(activeMode) ? [] : ayahData).slice(0, 40)) preloadAudioBuffer(verse.audioUrl).catch(() => {});
   };
 
   // Copies the caption for the chosen app, then opens that app on a phone (or its website on a computer).
@@ -2474,5 +2527,5 @@ export default function App() {
  canvasRef,videoRef,audioRefA,audioRefB,isBackendRendering,handleBackendVideoRender,startPlaybackOrRecording,stopPlayback,filteredPresets,captionsKit,
  copyToClipboard,publishToConnectedAccounts,handleToggleAutoPost,handleDisconnectSocial,handleVerifyAndSaveToken,handleLaunchOAuthPopup,handleConnectYoutubeDirect,googleClientId,handleNativeShare,handleOpenInApp,
  tikTokCreator,tikTokSettings,setTikTokSettings,renderEngine,setRenderEngine,natureDuration,setNatureDuration,natureSound,setNatureSound,serviceState,serviceVersion,saveServiceConfig,serviceConfig,completedAsset,updateAsset,isPublishing,inspectorTab,setInspectorTab,workspaceTab,setWorkspaceTab,mobileMenuOpen,setMobileMenuOpen,
- setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,authForm,setAuthForm,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
+ setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,exportInfo,prepareExport,downloadFilename,authForm,setAuthForm,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
 }

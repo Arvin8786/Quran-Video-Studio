@@ -49,3 +49,19 @@ test('Export sizes keep the frame shape and raise the bitrate',async()=>{
  assert.ok(candidates.some(([name,config])=>name==='avc'&&config.codec==='avc1.640033'));
  assert.ok(candidates.every(([,config])=>config.width===3840&&config.height===2160));
 });
+
+test('A phone that only manages some sizes still gets fast export, at the closest smaller size',async()=>{
+ const {usableExportSize,exportPathReason,estimateExportBytes}=await renderer;
+ const support={fast:true,sizes:{'720p':true,'1080p':true,'1440p':false,'2160p':false}};
+ assert.equal(usableExportSize('2160p',support),'1080p');
+ assert.equal(usableExportSize('720p',support),'720p');
+ assert.equal(usableExportSize('1080p',{fast:true,sizes:{'720p':true,'1080p':false}}),'720p');
+ assert.equal(usableExportSize('720p',{fast:false,sizes:{}}),'1080p');
+ // The reason shown for real-time recording names what the browser lacks.
+ assert.match(exportPathReason({videoEncoder:false}),/iOS 16\.4/);
+ assert.match(exportPathReason({videoEncoder:true,videoFrame:true,offlineAudio:true,audioEncoder:false,wasm:false}),/sound track/);
+ assert.match(exportPathReason({videoEncoder:true,videoFrame:true,offlineAudio:true,audioEncoder:true,anySize:false}),/video size/);
+ assert.equal(exportPathReason({videoEncoder:true,videoFrame:true,offlineAudio:true,audioEncoder:true,anySize:true}),'');
+ // One minute at 720p is about 30 MB.
+ const megabytes=estimateExportBytes('720p',60)/1048576;assert.ok(megabytes>28&&megabytes<32,`${megabytes}`);
+});
