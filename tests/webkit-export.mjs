@@ -34,6 +34,8 @@ try{
  // textContent: on a phone-sized page the status line sits on the hidden style step.
  await page.waitForFunction(()=>document.body.textContent.includes('Ready: THE REALITY OF DEATH'),null,{timeout:90000});
  await page.waitForTimeout(1500);
+ // A picture of the verse as WebKit draws it with the bundled font.
+ await page.locator('canvas[aria-label="Video preview"]').screenshot({path:'/tmp/webkit-new.jpg',type:'jpeg',quality:70}).catch(error=>console.log(`::warning title=WebKit picture::${error.message}`));
  const mode=await page.evaluate(()=>document.querySelector('.export-mode')?.textContent.replace(/\s+/g,' ')||'(mode line not shown)');
  console.log(`::notice title=WebKit export mode::${mode}`);
  await page.evaluate(()=>{window.__lastExport=null;document.querySelector('.export-action').click();});
@@ -41,5 +43,12 @@ try{
  await page.waitForFunction(()=>window.__lastExport||/could not|cannot|not supported/i.test(document.querySelector('.preview-status')?.textContent||''),null,{timeout:300000});
  const result=await page.evaluate(()=>window.__lastExport||{failed:document.querySelector('.preview-status')?.textContent});
  console.log(`::notice title=WebKit export::${((Date.now()-started)/1000).toFixed(1)}s from tap, ${JSON.stringify(result)}`);
+ // The live site as it is now, with the real internet and Google's font, for comparison.
+ try{
+  const live=await context.newPage();await live.goto('https://arvin8786.github.io/Quran-Video-Studio/',{waitUntil:'load',timeout:60000});
+  await live.waitForFunction(()=>document.body.textContent.includes('Ready: THE REALITY OF DEATH'),null,{timeout:60000});await live.waitForTimeout(4000);
+  await live.locator('canvas[aria-label="Video preview"]').screenshot({path:'/tmp/webkit-live.jpg',type:'jpeg',quality:70});
+  console.log(`::notice title=WebKit live site::${JSON.stringify(await live.evaluate(()=>[...document.fonts].filter(face=>face.family.includes('Amiri')).map(face=>`${face.weight} ${face.status}`)))}`);
+ }catch(error){console.log(`::warning title=WebKit live site::${String(error?.message||error).slice(0,500)}`);}
 }catch(error){console.log(`::warning title=WebKit export::${String(error?.message||error).slice(0,1500)}`);}
 finally{await browser.close();server.close();fs.rmSync(temporary,{recursive:true,force:true});}

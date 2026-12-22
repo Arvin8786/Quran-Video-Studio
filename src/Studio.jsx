@@ -500,6 +500,19 @@ const DEFAULT_SOCIAL_CHANNELS = [
   }
 ];
 
+// Every letter and mark of the Quran is drawn with the bundled Amiri font. If it has not loaded, the canvas would
+// fall back to a system font that can drop letters, so nothing is drawn into a video until it has.
+const QURAN_FONT_SAMPLE = 'وَجَآءَتۡ سَكۡرَةُ ٱلۡمَوۡتِ بِٱلۡحَقِّۖ ۝١٩';
+let quranFontReady = null;
+export function ensureQuranFont() {
+  if (!document.fonts?.load) return Promise.resolve();
+  quranFontReady ??= Promise.all(['bold', 'normal'].map(weight => document.fonts.load(`${weight} 48px 'Amiri'`, QURAN_FONT_SAMPLE)))
+    .then(([bold, regular]) => {
+      if (!bold?.length || !regular?.length) throw new Error('missing');
+    })
+    .catch(() => { quranFontReady = null; throw new Error('The Quran font did not load, so no video was made. Check your connection and try again.'); });
+  return quranFontReady;
+}
 /** Whether this browser can hand a video file to the phone's share menu. */
 const canShareFiles = file => { try { return !!(navigator.share && navigator.canShare?.({ files: [file] })); } catch { return false; } };
 export default function App() {
@@ -733,6 +746,8 @@ export default function App() {
   const [exportSupport,setExportSupport]=useState({fast:false,sizes:{},checked:false});
   // How the last export was made (fast or recorded, and why), shown under the finished video.
   const [exportInfo,setExportInfo]=useState(null);
+  // Start loading the Quran font straight away; the preview's drawing loop picks it up once it is ready.
+  useEffect(()=>{ensureQuranFont().catch(error=>setStatusText(error.message));},[]);
   const [backgroundStatus,setBackgroundStatus]=useState('ready');
   const [natureDuration,setNatureDuration]=useState(600);
   const [natureSound,setNatureSound]=useState('auto');
@@ -1585,6 +1600,7 @@ export default function App() {
       if(!initAudioBridge())throw new Error('Audio is not supported in this browser.');
       await audioCtxRef.current.resume();
       await document.fonts.ready;
+      await ensureQuranFont();
       if(logoUrl&&!logoImgObjRef.current)throw new Error('The logo is still loading. Wait a moment or choose another image.');
       let blob,usedSize=size;
       if(fast){
@@ -1680,6 +1696,7 @@ export default function App() {
         ? await readVideoDataUrl(await (await fetch(selectedVideoUrl)).blob())
         : undefined;
       await document.fonts.ready;
+      await ensureQuranFont();
       if (logoUrl && !logoImgObjRef.current) throw new Error('The logo is still loading. Wait a moment or choose another image.');
       const overlays = [];
       const count = activeMode === 'nature' || activeMode === 'reflection' ? 1 : ayahData.length;

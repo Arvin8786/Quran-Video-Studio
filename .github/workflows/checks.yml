@@ -61,21 +61,22 @@ jobs:
             /tmp/quran-pages-desktop.png
             /tmp/phone-*.png
             /tmp/phone-*.jpg
+            /tmp/phone-long-verse.mp4
           if-no-files-found: ignore
   screenshots:
     # Prints each phone screenshot as annotations, one job per picture, so they can be read without the artifact.
-    needs: test
+    needs: [test, webkit]
     if: always()
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        image: [phone-1-choose, phone-2-style, phone-3-export, phone-4-finished]
+        image: [phone-1-choose, phone-2-style, phone-3-export, phone-4-finished, phone-5-frame, webkit-new, webkit-live]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: interface-screenshots
           path: shots
+          merge-multiple: true
       - run: node scripts/emit-image.mjs shots/${{ matrix.image }}.png 0
       - run: node scripts/emit-image.mjs shots/${{ matrix.image }}.png 1
       - run: node scripts/emit-image.mjs shots/${{ matrix.image }}.png 2
@@ -94,3 +95,10 @@ jobs:
       - run: VITE_STATIC=true VITE_BASE_PATH=/Quran-Video-Studio/ npm run build
       - run: npm install --no-save playwright@latest && npx playwright install --with-deps webkit
       - run: node tests/webkit-export.mjs dist
+      - name: Upload WebKit pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-pictures
+          path: /tmp/webkit-*.jpg
+          if-no-files-found: ignore
