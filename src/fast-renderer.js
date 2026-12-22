@@ -1,8 +1,9 @@
 // Fast export: builds the MP4 frame by frame with WebCodecs instead of recording the live preview.
 // Nothing here waits for real time, so a one-hour video does not take an hour, and the preview is never touched.
-import { ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, EncodedPacket, EncodedVideoPacketSource,
+import { ALL_FORMATS, AudioBufferSource, BlobSource, BufferSource, BufferTarget, EncodedAudioPacketSource, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource,
   Input, Mp4OutputFormat, Output, StreamTarget, VideoSampleSink, canEncodeAudio, getFirstEncodableAudioCodec } from 'mediabunny';
 import { pickVideoEncoder } from './browser-renderer.js';
+import { birdCalls, playBirdNote, streamLevel } from './nature-sounds.js';
 
 export const FPS = 30;
 const SAMPLE_RATE = 48000, AUDIO_BITRATE = 192000;
@@ -71,7 +72,7 @@ async function openBackground(url, width, height, signal) {
     if (!track || !(await track.canDecode())) throw new Error('unsupported');
     const first = await track.getFirstTimestamp(), end = await track.computeDuration();
     const loopFrames = Math.max(1, Math.floor((end - first) * FPS));
-    const sink = new VideoSampleSink(track);
+    const sink = new VideoSampleSink(track), tailSink = new VideoSampleSink(track);
     let last = null;
     async function* decoded() {
       for (;;) {
@@ -106,7 +107,9 @@ async function openBackground(url, width, height, signal) {
       const scale = Math.max(width / sourceWidth, height / sourceHeight), cropWidth = width / scale, cropHeight = height / scale;
       sample.draw(context, (sourceWidth - cropWidth) / 2, (sourceHeight - cropHeight) / 2, cropWidth, cropHeight, 0, 0, width, height);
     };
-    return { loopFrames, frames: frames(), drawCover,
+    // Frames near the end of the clip, read on their own, for the cross-fade that hides the loop's join.
+    const frameAt = index => tailSink.getSample(first + index / FPS);
+    return { loopFrames, frames: frames(), drawCover, frameAt,
       dispose: async () => { try { last?.close(); } catch {} for (const pending of ahead) pending.then(({ value }) => { try { value?.close(); } catch {} }, () => {}); input.dispose(); } };
   } catch (error) {
     input.dispose();
@@ -135,7 +138,7 @@ function noiseBuffer(color) {
 }
 
 /** Renders `length` seconds of a nature soundtrack starting at `from`, matching the live preview's sound. */
-export async function ambientChunk(sound, from, length, total) {
+export async function ambientChunk(sound, from, length, total, level = 1) {
   const frames = Math.max(1, Math.round(length * SAMPLE_RATE)), output = new AudioBuffer({ numberOfChannels: 2, length: frames, sampleRate: SAMPLE_RATE });
   if (sound === 'silent') return output;
   const preroll = Math.round(PREROLL * SAMPLE_RATE), context = new OfflineAudioContext(2, frames + preroll, SAMPLE_RATE), origin = from - PREROLL;
@@ -152,6 +155,14 @@ export async function ambientChunk(sound, from, length, total) {
   };
   const wave = (frequency, seconds) => Math.sin(2 * Math.PI * frequency * seconds);
   if (sound === 'ocean') { const { gain } = noise('brown', [['lowpass', 600]]); automate(gain.gain, t => 0.45 + 0.3 * wave(1 / 11, t)); }
+  else if (sound === 'stream') {
+    const { gain } = noise('pink', [['bandpass', 1100, 0.5], ['lowpass', 3600]]); automate(gain.gain, streamLevel);
+    const rumble = noise('brown', [['lowpass', 300]]); rumble.gain.gain.value = 0.22;
+  }
+  else if (sound === 'birds') {
+    const bed = noise('brown', [['bandpass', 500, 0.7]]); bed.gain.gain.value = 0.16;
+    for (const call of birdCalls(origin, origin + span)) playBirdNote(context, context.destination, call, call.time - origin);
+  }
   else if (sound === 'rain') { const { gain } = noise('pink', [['highpass', 800], ['lowpass', 7000]]); gain.gain.value = 0.4; }
   else if (sound === 'wind') { const { gain, filters } = noise('brown', [['bandpass', 450, 0.7]]); automate(gain.gain, t => 0.5 + 0.25 * wave(1 / 14, t)); automate(filters[0].frequency, t => 450 + 180 * wave(1 / 23, t)); }
   else {
@@ -166,7 +177,7 @@ export async function ambientChunk(sound, from, length, total) {
     const source = rendered.getChannelData(channel), target = output.getChannelData(channel);
     for (let index = 0; index < frames; index++) {
       const time = from + index / SAMPLE_RATE, envelope = Math.max(0, Math.min(1, time / fade, (total - time) / fade));
-      target[index] = source[index + preroll] * envelope;
+      target[index] = source[index + preroll] * envelope * level;
     }
   }
   return output;
@@ -188,7 +199,7 @@ async function createTarget(longVideo) {
       // Keep only the newest earlier export, which may still be on screen for download.
       for (const name of names.sort().slice(0, -1)) await folder.removeEntry(name).catch(() => {});
       const name = `studio-export-${Date.now()}.mp4`, handle = await folder.getFileHandle(name, { create: true }), writable = await handle.createWritable();
-      return { target: new StreamTarget(writable, { chunked: true, chunkSize: 16 * 2 ** 20 }), fastStart: false,
+      return { target: new StreamTarget(writable, { chunked: true, chunkSize: 16 * 2 ** 20 }), fastStart: false, onDisk: true,
         finish: () => handle.getFile(), discard: () => folder.removeEntry(name).catch(() => {}) };
     } catch { /* Private browsing and some browsers have no private disk; fall back to memory. */ }
   }
@@ -214,8 +225,73 @@ async function ensureAudioEncoder() {
   registerAacEncoder(); aacRegistered = true;
 }
 
+
+// ---- Long nature soundtracks: one loop, encoded once and repeated ----
+// 2250 AAC frames of 1024 samples (and 2400 Opus frames of 960) at 48 kHz: exactly 48 seconds.
+export const AUDIO_LOOP_SECONDS = 2250 * 1024 / SAMPLE_RATE;
+const LOOP_OVERLAP = 4, FADE = 2;
+/** A 48-second piece of the soundtrack that repeats with no gap or click: its last four seconds are faded into its first four. */
+export async function seamlessAmbient(sound, level = 1) {
+  const loop = Math.round(AUDIO_LOOP_SECONDS * SAMPLE_RATE), overlap = LOOP_OVERLAP * SAMPLE_RATE;
+  // Rendered from 10 s in, so the soundtrack's own opening fade is not part of the loop.
+  const raw = await ambientChunk(sound, 10, AUDIO_LOOP_SECONDS + LOOP_OVERLAP, Infinity, level);
+  const output = new AudioBuffer({ numberOfChannels: 2, length: loop, sampleRate: SAMPLE_RATE });
+  for (let channel = 0; channel < 2; channel++) {
+    const source = raw.getChannelData(channel), target = output.getChannelData(channel);
+    target.set(source.subarray(0, loop));
+    // Equal-power fade: the head fades in while the sound that would have followed the loop's end fades out.
+    for (let index = 0; index < overlap; index++) { const angle = index / overlap * Math.PI / 2; target[index] = source[index] * Math.sin(angle) + source[loop + index] * Math.cos(angle); }
+  }
+  return output;
+}
+const piece = (loop, length, shape) => {
+  const buffer = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: SAMPLE_RATE });
+  for (let channel = 0; channel < 2; channel++) {
+    const source = loop.getChannelData(channel), target = buffer.getChannelData(channel);
+    for (let index = 0; index < length; index++) target[index] = source[index % loop.length] * shape(index / SAMPLE_RATE);
+  }
+  return buffer;
+};
+/**
+ * The whole soundtrack as encoded packets, made by encoding only three pieces:
+ * A (the loop with a fade-in), B (the loop) and C (the rest, with a fade-out), one after another.
+ * The output is A, then B repeated, then C. Every repeated B is preceded by the same sound it was encoded after
+ * (the end of the loop), so the encoder's overlap between packets still matches and the joins are seamless.
+ * Returns null when the video is too short for this to help.
+ */
+export async function loopedSoundtrack(sound, total, level, codec, signal) {
+  const L = AUDIO_LOOP_SECONDS;
+  let repeats = Math.floor(total / L), rest = total - repeats * L;
+  if (rest < FADE + 0.5) { repeats -= 1; rest += L; }
+  if (repeats < 2) return null;
+  const loop = await seamlessAmbient(sound, level);
+  if (signal?.aborted) throw abortError();
+  const restSamples = Math.round(rest * SAMPLE_RATE);
+  const A = piece(loop, loop.length, time => Math.min(1, time / FADE)), B = loop, C = piece(loop, restSamples, time => Math.min(1, (rest - time) / FADE));
+  const target = new BufferTarget(), encodeOutput = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+  const source = new AudioBufferSource({ codec, bitrate: AUDIO_BITRATE });
+  encodeOutput.addAudioTrack(source);
+  await encodeOutput.start(); await source.add(A); await source.add(B); await source.add(C); await encodeOutput.finalize();
+  const input = new Input({ formats: ALL_FORMATS, source: new BufferSource(target.buffer) });
+  try {
+    const track = await input.getPrimaryAudioTrack(), decoderConfig = await track.getDecoderConfig();
+    const groups = [[], [], []], edge = 1e-4;
+    for await (const packet of new EncodedPacketSink(track).packets()) groups[packet.timestamp < L - edge ? 0 : packet.timestamp < 2 * L - edge ? 1 : 2].push(packet);
+    const shift = Math.max(0, -(groups[0][0]?.timestamp ?? 0));
+    return { codec, decoderConfig, groups, repeats, shift, duration: total };
+  } finally { input.dispose(); }
+}
+/** Hands out the looped soundtrack's packets in order, with their place in the full video. */
+function* soundtrackPackets({ groups, repeats, shift }) {
+  const L = AUDIO_LOOP_SECONDS; let sequence = 0;
+  const out = (packet, offset) => packet.clone({ timestamp: packet.timestamp + offset + shift, sequenceNumber: sequence++ });
+  for (const packet of groups[0]) yield out(packet, 0);
+  for (let index = 0; index < repeats - 1; index++) for (const packet of groups[1]) yield out(packet, index * L);
+  for (const packet of groups[2]) yield out(packet, (repeats - 2) * L);
+}
+
 export async function renderFastVideo({ width, height, bitrate, verses = [], getBuffer, speed = 1, duration = 15, sound = 'drone', background,
-  drawOverlay, drawStill, signal, software = false, onVerse = () => {}, onProgress = () => {}, onStats = () => {} }) {
+  drawOverlay, drawStill, signal, software = false, level = 1, ambientUnder = null, estimatedBytes = 0, onVerse = () => {}, onProgress = () => {}, onStats = () => {} }) {
   const check = () => { if (signal?.aborted) throw abortError(); };
   const began = performance.now(), stats = { encoder: software ? 'software' : 'hardware', downloadSeconds: 0, buildSeconds: 0, phases: [] };
   const mark = name => stats.phases.push([name, Math.round(performance.now() - began)]);
@@ -242,9 +318,20 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
   if (verses.length) { onProgress(0, 'Downloading the recitation'); await raceAbort(getBuffer(verses[0].audioUrl).catch(() => null), signal); }
   stats.downloadSeconds = (performance.now() - began) / 1000; mark('downloads ready');
   const expectedSeconds = verses.length ? verses.length * 12 / speed : duration;
-  const sink = await createTarget(expectedSeconds > 600);
+  // Long nature soundtracks: encode a 48-second loop once and repeat its packets, instead of an hour of sound.
+  let soundtrack = null;
+  if (!verses.length && duration >= AUDIO_LOOP_SECONDS * 2 + FADE) {
+    onProgress(0, 'Preparing the soundtrack loop');
+    try { soundtrack = await loopedSoundtrack(sound, duration, level, audioCodec, signal); }
+    catch (error) { if (signal?.aborted) throw abortError(); console.warn('Looped soundtrack failed; making the full soundtrack instead.', error); soundtrack = null; }
+  }
+  stats.audioLoop = !!soundtrack;
+  // Big files go to the browser's private disk in pieces, where it has one, so they never fill memory.
+  const sink = await createTarget(expectedSeconds > 600 || estimatedBytes > 150 * 2 ** 20);
+  stats.disk = !!sink.onDisk;
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: sink.fastStart }), target: sink.target });
-  const videoSource = new EncodedVideoPacketSource(encoderChoice.name), audioSource = new AudioBufferSource({ codec: audioCodec, bitrate: AUDIO_BITRATE });
+  const videoSource = new EncodedVideoPacketSource(encoderChoice.name);
+  const audioSource = soundtrack ? new EncodedAudioPacketSource(soundtrack.codec) : new AudioBufferSource({ codec: audioCodec, bitrate: AUDIO_BITRATE });
   output.addVideoTrack(videoSource, { frameRate: FPS });
   output.addAudioTrack(audioSource);
   const encoder = new PacketEncoder(encoderChoice.config);
@@ -256,9 +343,10 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
     if (index === overlayIndex) return; overlayIndex = index;
     if (scenery) drawOverlay(index, overlay); else drawStill(index, composite);
   };
-  // A scene that repeats under unchanging text (nature, reflection) is encoded once and its packets reused.
-  const loopSeconds = scenery ? scenery.loopFrames / FPS : 0;
-  const reuse = { on: !!scenery && !verses.length && duration > loopSeconds * 1.2, ready: false, cache: [] };
+  // A scene under unchanging text (nature, reflection) is encoded once and its packets repeated. The last second of
+  // the clip is faded into its first second, so the repeat has no visible jump, and the loop is that second shorter.
+  const blend = scenery ? Math.min(FPS, Math.floor(scenery.loopFrames / 4)) : 0, loopLength = scenery ? scenery.loopFrames - blend : 0;
+  const reuse = { on: !!scenery && !verses.length && blend >= 4 && duration > loopLength / FPS * 1.2, ready: false, cache: [] };
   let frameIndex = 0, stillTime = 0, lastKey = -Infinity, sequence = 0, started = false;
   const write = async () => {
     for (const [packet, meta] of encoder.take()) {
@@ -285,18 +373,23 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
     while (frameIndex / FPS < end - 1e-6) {
       check();
       if (reuse.ready) {
-        const packet = reuse.cache[frameIndex % scenery.loopFrames];
+        const packet = reuse.cache[frameIndex % loopLength];
         await videoSource.add(packet.clone({ timestamp: frameIndex / FPS, sequenceNumber: sequence++ }));
         frameIndex++; continue;
       }
       const { value: frame } = await scenery.frames.next();
       scenery.drawCover(compositeContext, frame);
+      if (reuse.on && frameIndex < blend) {
+        // The clip's own continuation after the loop point, fading out over the first second.
+        const tail = await scenery.frameAt(loopLength + frameIndex);
+        if (tail) { compositeContext.globalAlpha = 1 - (frameIndex + 1) / (blend + 1); scenery.drawCover(compositeContext, tail); compositeContext.globalAlpha = 1; tail.close(); }
+      }
       compositeContext.drawImage(overlay, 0, 0);
       await encodeFrame(frameIndex / FPS, 1 / FPS, frameIndex % (FPS * 2) === 0);
       frameIndex++;
-      if (reuse.on && frameIndex === scenery.loopFrames) {
+      if (reuse.on && frameIndex === loopLength) {
         await encoder.flush(); await write();
-        if (reuse.cache.length === scenery.loopFrames) reuse.ready = true; else reuse.on = false;
+        if (reuse.cache.length === loopLength) reuse.ready = true; else reuse.on = false;
       }
     }
   };
@@ -310,6 +403,11 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
         check();
         if (!buffer) throw new Error(`Recitation verse ${index + 1} could not be loaded. No incomplete video was saved.`);
         const pcm = await verseAudio(buffer, speed); mark(`verse ${index + 1} sound`);
+        // Optional nature sound under the recitation, only when the person turned it on.
+        if (ambientUnder) {
+          const bed = await ambientChunk(ambientUnder.sound, time, pcm.duration, expectedSeconds * 4 + 60, ambientUnder.level);
+          for (let channel = 0; channel < 2; channel++) { const voice = pcm.getChannelData(Math.min(channel, pcm.numberOfChannels - 1)), under = bed.getChannelData(channel); for (let sample = 0; sample < voice.length; sample++) voice[sample] += under[sample] || 0; }
+        }
         onVerse(index); showVerse(index); mark(`verse ${index + 1} text drawn`);
         await audioSource.add(pcm);
         time += pcm.duration;
@@ -318,10 +416,20 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
       }
     } else {
       showVerse(0);
+      const packets = soundtrack ? soundtrackPackets(soundtrack) : null;
+      let pendingPacket = null, firstPacket = true;
       for (let from = 0; from < duration - 1e-6; from += CHUNK) {
         check();
         const length = Math.min(CHUNK, duration - from);
-        await audioSource.add(await ambientChunk(sound, from, length, duration));
+        if (packets) {
+          // Sound and picture are added side by side, ten seconds at a time, so the file is written as it goes.
+          for (;;) {
+            pendingPacket ??= packets.next().value;
+            if (!pendingPacket || (pendingPacket.timestamp >= from + length && from + length < duration - 1e-6)) break;
+            await audioSource.add(pendingPacket, firstPacket ? { decoderConfig: soundtrack.decoderConfig } : undefined);
+            firstPacket = false; pendingPacket = null;
+          }
+        } else await audioSource.add(await ambientChunk(sound, from, length, duration, level));
         await videoUntil(from + length);
         onProgress((from + length) / duration, 'Creating your video');
       }

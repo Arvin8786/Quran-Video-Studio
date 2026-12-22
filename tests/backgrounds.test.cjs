@@ -65,3 +65,21 @@ test('A phone that only manages some sizes still gets fast export, at the closes
  // One minute at 720p is about 30 MB.
  const megabytes=estimateExportBytes('720p',60)/1048576;assert.ok(megabytes>28&&megabytes<32,`${megabytes}`);
 });
+
+test('Nature sounds repeat exactly, and the sound loop is a whole number of audio frames',async()=>{
+ const {birdCalls,streamLevel,chance}=await import('../src/nature-sounds.js');
+ assert.deepEqual(birdCalls(100,130),birdCalls(100,130),'The same moments must give the same bird calls');
+ const pieces=[...birdCalls(100,110),...birdCalls(110,120)],whole=birdCalls(100,120);
+ assert.deepEqual(pieces,whole,'Calls made in pieces must match calls made in one go');
+ assert.ok(whole.length>5&&whole.every(call=>call.from>1500&&call.from<7000&&call.duration<0.2));
+ assert.ok(chance(5)>=0&&chance(5)<1&&chance(5)===chance(5));
+ assert.ok([0,1,5.5,100].every(time=>streamLevel(time)>0.1&&streamLevel(time)<0.6));
+ const {AUDIO_LOOP_SECONDS}=await import('../src/fast-renderer.js');
+ assert.equal(AUDIO_LOOP_SECONDS,48);assert.equal(AUDIO_LOOP_SECONDS*48000%1024,0);assert.equal(AUDIO_LOOP_SECONDS*48000%960,0);
+ const {NATURE_SOUND_OPTIONS,NATURE_LENGTH_OPTIONS,longestExport,estimateExportBytes,isLongScene}=await renderer;
+ assert.ok(['stream','birds'].every(sound=>NATURE_SOUND_OPTIONS.some(([value])=>value===sound)));
+ assert.equal(Math.max(...NATURE_LENGTH_OPTIONS.map(([value])=>value)),3600);
+ // An hour at 720p is about 1.1 GB; a phone holding the file in memory manages about 20 minutes.
+ const hour=estimateExportBytes('720p',3600,isLongScene('nature',3600))/2**30;assert.ok(hour>1&&hour<1.3,`${hour}`);
+ const minutes=longestExport({bytes:350*2**20},'720p','nature')/60;assert.ok(minutes>15&&minutes<25,`${minutes}`);
+});

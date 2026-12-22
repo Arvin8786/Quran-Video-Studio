@@ -2,9 +2,10 @@ export function recorderMime(MediaRecorderClass=globalThis.MediaRecorder){
   if(!MediaRecorderClass?.isTypeSupported)return '';
   return ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorderClass.isTypeSupported(type))||'';
 }
-export const NATURE_SOUND_OPTIONS=[['auto','Match the scene'],['ocean','Ocean waves'],['rain','Gentle rain'],['wind','Soft wind'],['drone','Calm tone'],['silent','No sound']];
+import {birdCalls,playBirdNote} from './nature-sounds.js';
+export const NATURE_SOUND_OPTIONS=[['auto','Match the scene'],['ocean','Ocean waves'],['rain','Gentle rain'],['stream','Flowing stream'],['birds','Birdsong'],['wind','Soft wind'],['drone','Calm tone'],['silent','No sound']];
 export const NATURE_LENGTH_OPTIONS=[[15,'15 seconds'],[60,'1 minute'],[300,'5 minutes'],[600,'10 minutes'],[1800,'30 minutes'],[3600,'1 hour']];
-const SCENE_SOUNDS={sea:'ocean',river:'ocean',rain:'rain',forest:'wind',mountain:'wind',meadow:'wind',sky:'wind'};
+const SCENE_SOUNDS={sea:'ocean',river:'stream',rain:'rain',forest:'birds',mountain:'wind',meadow:'birds',sky:'wind'};
 /** Picks the soundtrack for a nature video; "auto" follows the scenery category. */
 export const resolveNatureSound=(sound,category)=>sound&&sound!=='auto'?sound:(SCENE_SOUNDS[category]||'ocean');
 export const formatClock=seconds=>{const total=Math.max(0,Math.round(seconds)),h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=String(total%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${s}`:`${m}:${s}`;};
@@ -24,26 +25,30 @@ function noiseBuffer(context,color){
   return cache[color]=buffer;
 }
 /** Builds a nature soundtrack into output. Call start(time, duration?) once and stop() to end it early. */
-export function createAmbient(context,output,sound='drone'){
-  const nodes=[],sources=[],master=context.createGain();master.gain.value=0;master.connect(output);nodes.push(master);
+export function createAmbient(context,output,sound='drone',level=1){
+  const nodes=[],sources=[],master=context.createGain();master.gain.value=0;master.connect(output);nodes.push(master);let birdTimer=null;
   const lfo=(frequency,depth,target)=>{const osc=context.createOscillator(),amount=context.createGain();osc.frequency.value=frequency;amount.gain.value=depth;osc.connect(amount);amount.connect(target);sources.push(osc);nodes.push(amount);};
   const noise=(color,filters,level)=>{const source=context.createBufferSource();source.buffer=noiseBuffer(context,color);source.loop=true;let node=source;for(const [type,frequency,q] of filters){const filter=context.createBiquadFilter();filter.type=type;filter.frequency.value=frequency;if(q)filter.Q.value=q;node.connect(filter);node=filter;nodes.push(filter);}const gain=context.createGain();gain.gain.value=level;node.connect(gain);gain.connect(master);nodes.push(gain);sources.push(source);return {gain,filter:node};};
   if(sound==='ocean'){const {gain}=noise('brown',[['lowpass',600]],0.45);lfo(1/11,0.3,gain.gain);}
   else if(sound==='rain'){noise('pink',[['highpass',800],['lowpass',7000]],0.4);}
   else if(sound==='wind'){const {gain,filter}=noise('brown',[['bandpass',450,0.7]],0.5);lfo(1/14,0.25,gain.gain);lfo(1/23,180,filter.frequency);}
+  else if(sound==='stream'){const {gain}=noise('pink',[['bandpass',1100,0.5],['lowpass',3600]],0.34);lfo(0.9,0.08,gain.gain);lfo(1.7,0.06,gain.gain);lfo(3.1,0.04,gain.gain);noise('brown',[['lowpass',300]],0.22);}
+  else if(sound==='birds'){noise('brown',[['bandpass',500,0.7]],0.16);}
   else if(sound==='drone'){[[216,'sine',0.08],[324,'triangle',0.04]].forEach(([frequency,type,level])=>{const osc=context.createOscillator(),gain=context.createGain();osc.type=type;osc.frequency.value=frequency;gain.gain.value=level;osc.connect(gain);gain.connect(master);sources.push(osc);nodes.push(gain);});}
   // A silent clock keeps timing identical for every soundtrack, including "No sound".
   const clock=context.createConstantSource();clock.offset.value=0;clock.connect(master);sources.push(clock);
   const ended=new Promise(resolve=>{clock.onended=resolve;});
   let stopped=false;
-  const stop=(at=context.currentTime)=>{if(stopped)return;stopped=true;const fade=Math.max(at,context.currentTime);try{master.gain.cancelScheduledValues(fade);master.gain.setTargetAtTime(0,fade,0.3);}catch{}for(const source of sources){try{source.stop(fade+1.2);}catch{}}};
+  // Bird calls are scheduled a few seconds ahead while the preview plays, from the same list the export uses.
+  const startBirds=(at,duration)=>{if(sound!=='birds')return;let until=0;const schedule=()=>{if(stopped&&!duration)return;const now=Math.max(0,context.currentTime-at),end=Math.min(duration||Infinity,now+3);for(const call of birdCalls(until,end))playBirdNote(context,master,call,at+call.time);until=end;if(duration&&until>=duration)clearInterval(birdTimer);};schedule();birdTimer=setInterval(schedule,1000);};
+  const stop=(at=context.currentTime)=>{clearInterval(birdTimer);if(stopped)return;stopped=true;const fade=Math.max(at,context.currentTime);try{master.gain.cancelScheduledValues(fade);master.gain.setTargetAtTime(0,fade,0.3);}catch{}for(const source of sources){try{source.stop(fade+1.2);}catch{}}};
   return {ended,sources,
-    start(at=context.currentTime,duration){const peak=sound==='silent'?0:1,fade=Math.min(2,duration?duration/4:2);master.gain.setValueAtTime(0,at);master.gain.linearRampToValueAtTime(peak,at+fade);for(const source of sources)source.start(at);if(duration){master.gain.setValueAtTime(peak,at+duration-fade);master.gain.linearRampToValueAtTime(0,at+duration);for(const source of sources)source.stop(at+duration);stopped=true;}},
+    start(at=context.currentTime,duration){startBirds(at,duration);const peak=sound==='silent'?0:level,fade=Math.min(2,duration?duration/4:2);master.gain.setValueAtTime(0,at);master.gain.linearRampToValueAtTime(peak,at+fade);for(const source of sources)source.start(at);if(duration){master.gain.setValueAtTime(peak,at+duration-fade);master.gain.linearRampToValueAtTime(0,at+duration);for(const source of sources)source.stop(at+duration);stopped=true;}},
     stop,
-    disconnect(){for(const node of [...sources,...nodes]){try{node.disconnect();}catch{}}}};
+    disconnect(){clearInterval(birdTimer);for(const node of [...sources,...nodes]){try{node.disconnect();}catch{}}}};
 }
 const abortError=()=>new DOMException('Recording cancelled.','AbortError');
-export async function recordFullVideo({canvas,context,verses=[],getBuffer,speed=1,duration=15,sound='drone',signal,onVerse=()=>{},onProgress=()=>{}}){
+export async function recordFullVideo({canvas,context,verses=[],getBuffer,speed=1,duration=15,sound='drone',level=1,signal,onVerse=()=>{},onProgress=()=>{}}){
   if(!globalThis.MediaRecorder||!canvas.captureStream)throw new Error('This browser does not support video recording. Use a current Chrome, Edge or Firefox browser.');
   const mimeType=recorderMime();if(!mimeType)throw new Error('No supported recording format was found. Try Chrome or Edge.');
   signal?.throwIfAborted();await context.resume();
@@ -85,7 +90,7 @@ export async function recordFullVideo({canvas,context,verses=[],getBuffer,speed=
         for(const upcoming of verses.slice(index+1,index+4))getBuffer(upcoming.audioUrl).catch(()=>null);
       }
     }else{
-      const ambient=createAmbient(context,gain,sound);ambient.sources.forEach(source=>sources.add(source));const start=context.currentTime+0.05;
+      const ambient=createAmbient(context,gain,sound,level);ambient.sources.forEach(source=>sources.add(source));const start=context.currentTime+0.05;
       lastEnded=ambient.ended;ambient.start(start,duration);
       const report=()=>onProgress(`Recording ${formatClock(Math.min(duration,Math.max(0,context.currentTime-start)))} of ${formatClock(duration)} — keep this tab open`);
       report();updateTimer=setInterval(report,1000);
@@ -106,7 +111,9 @@ export function exportDimensions(size,aspectRatio){
   const [, , short]=EXPORT_SIZES.find(([id])=>id===size)||EXPORT_SIZES[0],long=Math.round(short*16/9);
   return aspectRatio==='9:16'?{width:short,height:long}:{width:long,height:short};
 }
-export const exportBitrate=size=>(EXPORT_SIZES.find(([id])=>id===size)||EXPORT_SIZES[0])[3];
+/** Long scenery videos change slowly, so they get a little over half the bitrate: an hour at 720p is about 1.1 GB, not 1.8 GB. */
+export const exportBitrate=(size,longScene=false)=>Math.round((EXPORT_SIZES.find(([id])=>id===size)||EXPORT_SIZES[0])[3]*(longScene?0.55:1));
+export const isLongScene=(mode,seconds)=>mode==='nature'&&seconds>300;
 /** WebCodecs encoder settings to try, best first: H.264 (plays everywhere), then VP9 and AV1 in MP4. */
 export function videoEncoderCandidates(width,height,bitrate){
   const pixels=width*height,avcLevel=pixels<=2_228_224?'28':pixels<=5_652_480?'32':'33',vp9Level=pixels<=2_228_224?'40':pixels<=5_652_480?'50':'51',av1Level=pixels<=2_228_224?'08':pixels<=5_652_480?'12':'13';
@@ -163,4 +170,14 @@ export function usableExportSize(chosen,support){
   return order.find(id=>support.sizes[id])||'1080p';
 }
 /** Rough file size of an export, for the size shown before it starts. */
-export const estimateExportBytes=(size,seconds)=>Math.round((exportBitrate(size)+192_000)*seconds/8);
+export const estimateExportBytes=(size,seconds,longScene=false)=>Math.round((exportBitrate(size,longScene)+192_000)*seconds/8);
+/** How much this device can hold for one export. Browsers that can write to their private disk in pieces are limited by
+ * free space; others keep the whole file in memory, and phones then manage a few hundred megabytes at most. */
+export async function exportCapacity(){
+  const disk=typeof FileSystemFileHandle!=='undefined'&&'createWritable' in FileSystemFileHandle.prototype&&!!navigator.storage?.getDirectory;
+  const phone=/iphone|ipad|ipod|android/i.test(navigator.userAgent)||(/macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  let free=Infinity;try{const {quota=0,usage=0}=await navigator.storage.estimate();if(quota)free=Math.max(0,quota-usage);}catch{}
+  return {disk,phone,bytes:disk?Math.min(free*0.8,24*2**30):phone?350*2**20:1.5*2**30};
+}
+/** The longest export, in seconds, this device can hold at a size. */
+export const longestExport=(capacity,size,mode)=>{const perSecond=estimateExportBytes(size,1,mode==='nature');return Math.floor(capacity.bytes/perSecond);};

@@ -701,3 +701,10 @@ select option { background: var(--surface-2); color: var(--ink) }
   .studio-grid.step-export .preview-stage { height: 300px }
   .result-video.portrait { max-height: 58vh }
 }
+/* Nature sound volume, size estimate and the sound under a recitation */
+.volume-field > span { display: flex; justify-content: space-between; align-items: center }
+.volume-field small { color: var(--gold); font-weight: 700 }
+.volume-field input[type=range] { width: 100%; accent-color: var(--gold); min-height: 32px }
+.nature-size { font-size: 12px; line-height: 1.5; color: var(--muted); margin: 2px 0 14px }
+.nature-size.too-long, .export-estimate.too-long { color: var(--amber) }
+.under-sound { margin-top: 14px; display: grid; gap: 10px }

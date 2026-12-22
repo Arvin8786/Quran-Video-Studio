@@ -94,7 +94,13 @@ Browser checks require Chromium on `PATH` or `CHROME_BIN` pointing to Chrome. Th
 
 ## Nature scenery videos
 
-Choose **Nature Loop**, then pick a length (15 seconds to 1 hour), a soundtrack (ocean, rain, wind, calm tone, none, or matched to the scene) and a scene. Both the fast browser export and the processing service encode one loop of the scene and repeat it without re-encoding, so long videos take minutes, not their full length.
+Nature Loop makes calm scenery videos from 15 seconds to 1 hour, with ocean, rain, stream, birdsong, wind or a calm tone, and a volume setting.
+
+- **Fast:** the scene is encoded once and repeated, and a 48-second piece of sound is encoded once and repeated, so an hour takes about as long as a minute or two.
+- **No jumps:** the scene's last second fades into its first, and the sound's last four seconds into its first four.
+- **Size:** about 1.1 GB an hour at 720p and 2 GB at 1080p. The estimate shows before you export. Browsers that can write to their private disk in pieces (Chrome, Edge, recent Safari) keep it on disk; others hold it in memory, so a phone without that can make about 20 minutes at 720p, and the studio says so before you start.
+- **Sounds:** all are made by code, with no recordings. See [docs/SOUNDS.md](docs/SOUNDS.md).
+- **Recitations** get a nature sound underneath only when you turn on "Nature sound under the recitation".
 
 ## Lesson library
 
