@@ -67,9 +67,20 @@ const RECITERS_METADATA = {
   }
 };
 
-// Helper for Canvas Text Wrapping
+// Helper for Canvas Text Wrapping. Measuring Arabic means shaping it, which is slow for a long verse, and the preview
+// redraws 30 times a second, so each result is remembered by its font, width and text.
+const wrapCache = new Map();
 function getWrappedLines(ctx, text, maxWidth) {
   if (!text) return [];
+  const key = `${ctx.font}|${Math.round(maxWidth)}|${text}`;
+  const known = wrapCache.get(key);
+  if (known) return known;
+  const lines = wrapLines(ctx, text, maxWidth);
+  wrapCache.set(key, lines);
+  if (wrapCache.size > 400) wrapCache.delete(wrapCache.keys().next().value);
+  return lines;
+}
+function wrapLines(ctx, text, maxWidth) {
   const words = text.split(' ');
   let lines = [];
   let currentLine = words[0] || '';
