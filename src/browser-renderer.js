@@ -131,14 +131,36 @@ export async function pickVideoEncoder(width,height,bitrate,Encoder=globalThis.V
   return null;
 }
 const supportCache=new Map();
-/** Which export sizes this browser can encode quickly, without recording in real time. */
+/** Why this browser exports the way it does, in words a person can act on. */
+export function exportPathReason({videoEncoder=!!globalThis.VideoEncoder,videoFrame=!!globalThis.VideoFrame,offlineAudio=!!globalThis.OfflineAudioContext,audioEncoder=!!globalThis.AudioEncoder,wasm=!!(globalThis.WebAssembly&&globalThis.Worker),anySize=false}={}){
+  if(!videoEncoder||!videoFrame)return 'This browser cannot build video files directly, so it records the preview in real time. iPhones need iOS 16.4 or newer; on Android and computers, Chrome or Edge build videos fastest.';
+  if(!offlineAudio||!(audioEncoder||wasm))return 'This browser cannot prepare the sound track on its own, so it records the preview in real time.';
+  if(!anySize)return 'This device would not accept any video size for fast export, so it records the preview in real time.';
+  return '';
+}
+/** Which export sizes this browser can encode quickly, without recording in real time.
+ * fast is true when any size works, so a phone that only manages 720p still gets the fast path. */
 export function probeExportSupport(aspectRatio){
   if(!supportCache.has(aspectRatio))supportCache.set(aspectRatio,(async()=>{
-    // Browsers without a built-in audio encoder (iPhone Safari, some Android browsers) use a bundled AAC encoder instead.
+    // Browsers without a built-in audio encoder (iPhone Safari before iOS 26, some Android browsers) use a bundled AAC encoder instead.
     const ready=!!(globalThis.VideoEncoder&&globalThis.VideoFrame&&globalThis.OfflineAudioContext&&(globalThis.AudioEncoder||(globalThis.WebAssembly&&globalThis.Worker)));
-    const sizes={};
-    for(const [id] of EXPORT_SIZES){const {width,height}=exportDimensions(id,aspectRatio);sizes[id]=ready&&!!(await pickVideoEncoder(width,height,exportBitrate(id)));}
-    return {fast:ready&&sizes['1080p'],sizes};
-  })().catch(()=>({fast:false,sizes:{}})));
+    const sizes={},hardware={};
+    for(const [id] of EXPORT_SIZES){
+      const {width,height}=exportDimensions(id,aspectRatio),choice=ready?await pickVideoEncoder(width,height,exportBitrate(id)):null;
+      sizes[id]=!!choice;hardware[id]=choice?.config.hardwareAcceleration==='prefer-hardware';
+    }
+    const anySize=Object.values(sizes).some(Boolean);
+    return {fast:ready&&anySize,sizes,hardware,audio:globalThis.AudioEncoder?'built-in':'bundled',reason:exportPathReason({anySize})};
+  })().catch(()=>({fast:false,sizes:{},hardware:{},reason:exportPathReason()})));
   return supportCache.get(aspectRatio);
 }
+/** The size an export will really use: the chosen one if this browser can make it, else the closest smaller one it can. */
+export function usableExportSize(chosen,support){
+  if(!support?.fast)return '1080p';
+  if(support.sizes[chosen])return chosen;
+  const order=EXPORT_SIZES.map(([id])=>id),at=Math.max(0,order.indexOf(chosen));
+  for(let index=at;index>=0;index--)if(support.sizes[order[index]])return order[index];
+  return order.find(id=>support.sizes[id])||'1080p';
+}
+/** Rough file size of an export, for the size shown before it starts. */
+export const estimateExportBytes=(size,seconds)=>Math.round((exportBitrate(size)+192_000)*seconds/8);

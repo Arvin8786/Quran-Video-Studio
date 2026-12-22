@@ -40,12 +40,27 @@ class PacketEncoder {
 /** Opens a background video and returns an endless, looping stream of decoded frames plus a cover-crop drawer.
  * Frames are decoded a few ahead while the previous one encodes, and drawn straight into the export frame
  * (no intermediate copy), which roughly doubles export speed over moving scenery. */
+// Downloaded scenes are kept for the next export (a second size, or the other shape), newest two only.
+const sceneCache = new Map();
+/** Starts downloading a background scene for export, or returns the download already under way.
+ * The studio calls this as soon as someone opens the export step, so the download overlaps their reading. */
+export function prefetchBackground(url) {
+  if (!url || url === 'gradient') return null;
+  if (sceneCache.has(url)) { const entry = sceneCache.get(url); sceneCache.delete(url); sceneCache.set(url, entry); return entry; }
+  const entry = fetch(url).then(response => { if (!response.ok) throw new Error(String(response.status)); return response.blob(); });
+  entry.catch(() => sceneCache.delete(url));
+  sceneCache.set(url, entry);
+  while (sceneCache.size > 2) sceneCache.delete(sceneCache.keys().next().value);
+  return entry;
+}
+const raceAbort = (promise, signal) => signal ? Promise.race([promise, new Promise((_, reject) => {
+  if (signal.aborted) reject(abortError()); else signal.addEventListener('abort', () => reject(abortError()), { once: true });
+})]) : promise;
+
 async function openBackground(url, width, height, signal) {
   let blob;
   try {
-    const response = await fetch(url, { signal });
-    if (!response.ok) throw new Error(String(response.status));
-    blob = await response.blob();
+    blob = await raceAbort(prefetchBackground(url), signal);
   } catch (error) {
     if (signal?.aborted) throw abortError();
     throw Object.assign(new Error('The background video could not be downloaded for export. Choose another scene or upload your own.'), { background: true });
@@ -200,16 +215,30 @@ async function ensureAudioEncoder() {
 }
 
 export async function renderFastVideo({ width, height, bitrate, verses = [], getBuffer, speed = 1, duration = 15, sound = 'drone', background,
-  drawOverlay, drawStill, signal, software = false, onVerse = () => {}, onProgress = () => {} }) {
+  drawOverlay, drawStill, signal, software = false, onVerse = () => {}, onProgress = () => {}, onStats = () => {} }) {
   const check = () => { if (signal?.aborted) throw abortError(); };
+  const began = performance.now(), stats = { encoder: software ? 'software' : 'hardware', downloadSeconds: 0, buildSeconds: 0 };
+  // Everything the video needs starts downloading at once: the scene and every verse, six at a time.
+  // Before, the scene finished first and each verse waited for the one before it, which is slow on a phone connection.
+  const sceneDownload = background.kind === 'video' ? prefetchBackground(background.url) : null;
+  sceneDownload?.catch(() => {});
+  if (verses.length) {
+    let next = 0;
+    const worker = async () => { while (next < verses.length && !signal?.aborted) await getBuffer(verses[next++].audioUrl).catch(() => null); };
+    for (let index = 0; index < Math.min(6, verses.length); index++) worker();
+  }
   const encoderChoice = await pickVideoEncoder(width, height, bitrate, globalThis.VideoEncoder, { software });
   await ensureAudioEncoder();
   if (!encoderChoice) throw Object.assign(new Error(`This browser cannot create ${height > width ? width : height}p video. Choose 1080p.`), { unsupported: true });
   const audioCodec = await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: SAMPLE_RATE, bitrate: AUDIO_BITRATE });
   if (!audioCodec) throw Object.assign(new Error('This browser cannot encode audio for video export.'), { unsupported: true });
   check();
+  if (!/prefer-hardware/.test(encoderChoice.config.hardwareAcceleration || '')) stats.encoder = 'software';
+  stats.codec = encoderChoice.name;
   let scenery = null;
-  if (background.kind === 'video') { onProgress(0, 'Getting the background ready'); scenery = await openBackground(background.url, width, height, signal); }
+  if (background.kind === 'video') { onProgress(0, 'Downloading the scene'); scenery = await openBackground(background.url, width, height, signal); }
+  if (verses.length) { onProgress(0, 'Downloading the recitation'); await raceAbort(getBuffer(verses[0].audioUrl).catch(() => null), signal); }
+  stats.downloadSeconds = (performance.now() - began) / 1000;
   const expectedSeconds = verses.length ? verses.length * 12 / speed : duration;
   const sink = await createTarget(expectedSeconds > 600);
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: sink.fastStart }), target: sink.target });
@@ -275,8 +304,7 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
       let time = 0;
       for (let index = 0; index < verses.length; index++) {
         check();
-        for (const upcoming of verses.slice(index + 1, index + 4)) getBuffer(upcoming.audioUrl).catch(() => null);
-        const buffer = await getBuffer(verses[index].audioUrl);
+        const buffer = await raceAbort(getBuffer(verses[index].audioUrl), signal);
         check();
         if (!buffer) throw new Error(`Recitation verse ${index + 1} could not be loaded. No incomplete video was saved.`);
         const pcm = await verseAudio(buffer, speed);
@@ -300,7 +328,10 @@ export async function renderFastVideo({ width, height, bitrate, verses = [], get
     check();
     onProgress(1, 'Saving the video file');
     await output.finalize();
-    return await sink.finish();
+    const file = await sink.finish();
+    stats.buildSeconds = (performance.now() - began) / 1000 - stats.downloadSeconds;
+    onStats(stats);
+    return file;
   } catch (error) {
     encoder.close();
     if (started) await output.cancel().catch(() => {});
