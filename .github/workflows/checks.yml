@@ -49,18 +49,6 @@ jobs:
         run: node tests/nature-hour.mjs
         env:
           CHROME_BIN: google-chrome
-      - name: Screenshot 1
-        if: always()
-        run: node scripts/emit-image.mjs /tmp/phone-1-choose.png
-      - name: Screenshot 2
-        if: always()
-        run: node scripts/emit-image.mjs /tmp/phone-2-style.png
-      - name: Screenshot 3
-        if: always()
-        run: node scripts/emit-image.mjs /tmp/phone-3-export.png
-      - name: Screenshot 4
-        if: always()
-        run: node scripts/emit-image.mjs /tmp/phone-4-finished.png
       - name: Upload interface screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -70,7 +58,25 @@ jobs:
             /tmp/studio-*.png
             /tmp/quran-pages-desktop.png
             /tmp/phone-*.png
+            /tmp/phone-*.jpg
           if-no-files-found: ignore
+  screenshots:
+    # Prints each phone screenshot as annotations, one job per picture, so they can be read without the artifact.
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: [phone-1-choose, phone-2-style, phone-3-export, phone-4-finished]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: interface-screenshots
+          path: shots
+      - run: node scripts/emit-image.mjs shots/${{ matrix.image }}.png 0
+      - run: node scripts/emit-image.mjs shots/${{ matrix.image }}.png 1
+      - run: node scripts/emit-image.mjs shots/${{ matrix.image }}.png 2
   webkit:
     # Safari's engine on Linux. It shows which export path WebKit takes; it is not an iPhone.
     runs-on: ubuntu-latest
