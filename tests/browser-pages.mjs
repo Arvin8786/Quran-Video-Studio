@@ -67,6 +67,23 @@ try{
  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
  await send('Page.navigate',{url:origin+prefix});
  await until(()=>contains('Ready: THE REALITY OF DEATH'),'Bundled lesson did not load from project path');
+ // The lesson library: long, shown a page at a time, and searchable by reference or by the words of a verse.
+ const lessonCount=()=>evaluate("document.querySelectorAll('.lesson-option').length");
+ assert.ok(await evaluate("Number(document.querySelector('.lesson-count').textContent.match(/^\\d+/)[0])>=900"),'The lesson library is not loaded');
+ assert.equal(await lessonCount(),40);assert.equal(await evaluate("performance.getEntriesByType('resource').some(entry=>entry.name.includes('lesson-words'))"),false,'Verse words should wait for a search');
+ await click('Show more lessons');await until(async()=>await lessonCount()===80,'More lessons did not appear');
+ await setInput('Search lessons','seventy cubits');await until(async()=>await lessonCount()===1&&await contains('I Wish I Had Not Been Given It'),'Verse words were not searched');
+ await setInput('Search lessons','2:255');await until(async()=>await lessonCount()===1,'A reference did not find its lesson');
+ await click('Ayat al-Kursi');await until(()=>contains('Ready: Ayat al-Kursi (1 Ayats)'),'A new lesson did not load its verses');
+ await until(()=>evaluate("document.querySelector('.caption-panel').textContent.includes('Neither drowsiness overtakes Him nor sleep')&&document.querySelector('.caption-panel').textContent.includes('Quran 2:255, Saheeh International translation')"),'The caption does not quote the verse and name the translation');
+ await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(150);
+ await setInput('Search lessons','');await until(async()=>await lessonCount()===40,'Clearing the search did not restore the lessons');
+ assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,'The lesson list overflows a phone');
+ const typing=await evaluate("(async()=>{const input=document.querySelector('[aria-label=\"Search lessons\"]'),set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;const start=performance.now();for(const value of ['m','me','mer','merc','mercy']){set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(requestAnimationFrame);}return Math.round((performance.now()-start)/5);})()");
+ console.log(`::notice title=Lesson search::${typing} ms per key on a phone-sized page`);
+ await evaluate("document.querySelector('.lesson-list').scrollIntoView({block:'center'})");const phoneShot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/studio-lessons-phone.png',Buffer.from(phoneShot.data,'base64'));
+ await setInput('Search lessons','');await evaluate("window.scrollTo(0,0)");
+ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});await delay(150);
  assert.equal(await evaluate("document.querySelector('[aria-label=\"Render engine\"]').value"),'browser');
  await click('Connect');await until(()=>contains('Post to YouTube straight from this page'),'YouTube did not offer direct sign-in without a server');
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});

@@ -16,7 +16,7 @@ GitHub Pages cannot run Express, FFmpeg or social OAuth endpoints. Sending a vid
 
 In Chrome and Edge, export renders faster than real time with WebCodecs and [Mediabunny](https://mediabunny.dev/): each verse's audio is decoded once, its frames are drawn at full size and encoded straight into an MP4, so the preview and the source video never stall and the tab can be in the background. Choose **Video size** 1080p, 1440p or 4K; sizes the browser cannot encode are disabled, and 4K takes about four times as long as 1080p. Long videos are written to browser storage instead of memory. Browsers without WebCodecs (and the fallback if the fast export fails) record the live preview at playback speed at 1080p; keep that tab open. Cancelling or losing recitation audio never produces a partial download.
 
-All 114 Surahs / 6,236 verses are bundled at build time from pinned `quran-json@3.1.2`, so Quran text does not depend on a live API. Recitation audio still needs access to EveryAyah; a connected service supplies a proxy fallback. **Studio gradient** needs no background download; uploaded videos also work when external scenery is unavailable. The build preserves the dataset's upstream license and attribution in `quran/LICENSE.txt` and `quran/ATTRIBUTION.md`. Text/English translation come from [The Noble Quran Encyclopedia](https://quranenc.com/), transliteration from [Tanzil](https://tanzil.net/trans/en.transliteration), distributed by [Quran JSON](https://github.com/risan/quran-json). Verse wording is unchanged.
+All 114 Surahs / 6,236 verses are bundled at build time from pinned `quran-json@3.1.2`, so Quran text does not depend on a live API. Recitation audio still needs access to EveryAyah; a connected service supplies a proxy fallback. **Studio gradient** needs no background download; uploaded videos also work when external scenery is unavailable. The build preserves the dataset's upstream license and attribution in `quran/LICENSE.txt` and `quran/ATTRIBUTION.md`. The Arabic text comes from [The Noble Quran Encyclopedia](https://quranenc.com/), the English translation is Umm Muhammad (Saheeh International) from [Tanzil](https://tanzil.net/trans/en.sahih), transliteration from [Tanzil](https://tanzil.net/trans/en.transliteration), distributed by [Quran JSON](https://github.com/risan/quran-json). Verse wording is unchanged.
 
 ## Post to YouTube from GitHub Pages (no server)
 
@@ -95,6 +95,12 @@ Browser checks require Chromium on `PATH` or `CHROME_BIN` pointing to Chrome. Th
 ## Nature scenery videos
 
 Choose **Nature Loop**, then pick a length (15 seconds to 1 hour), a soundtrack (ocean, rain, wind, calm tone, none, or matched to the scene) and a scene. Both the fast browser export and the processing service encode one loop of the scene and repeat it without re-encoding, so long videos take minutes, not their full length.
+
+## Lesson library
+
+**Quran Lessons** has 982 passages (2,711 verses, from all 114 Surahs) in 43 themes. Search by title, Surah, theme, a reference such as `2:255`, or the words of the translation. The library lives in `src/quran-lessons.js` and holds only references, themes and titles; the Arabic, transliteration and translation always come from the bundled dataset, and captions quote the whole passage word for word with the translation's name.
+
+To add a passage, put `[surah, first ayah, last ayah, title]` under its theme and run `npm test`. The tests check that every reference exists, that no verse is used twice, that a passage does not start or stop in the middle of a sentence, and that it fits a short video. They cannot judge meaning: read the passage and the verses around it first.
 
 ## Background scenes and search keys
 
