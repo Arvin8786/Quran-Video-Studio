@@ -96,6 +96,7 @@ try{
   await click('Export');await until(()=>visible('.export-action'),'Step 3 did not show the export button');
   assert.equal(await contains('Fast export'),true,'The export mode is not shown');
   await evaluate('window.scrollTo(0,0)');await delay(300);await shot('3-export');
+  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'Step 3 overflows a phone');
  }
  // Lesson over a moving scene, at the default size.
  await evaluate("localStorage.removeItem('proease_export_engine')");
@@ -111,6 +112,7 @@ try{
   await until(()=>evaluate('!!window.__shared'),'Share did not hand the video to the share menu');
   const shared=await evaluate('window.__shared');assert.equal(shared.files.length,1);assert.equal(shared.files[0][1],'video/mp4');assert.ok(shared.files[0][2]>10000);
   await evaluate("document.querySelector('.result-card').scrollIntoView({block:'start'})");await delay(400);await shot('4-finished');
+  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'The finished video card overflows a phone');
  }
  // The same lesson over the plain gradient: no scene to download.
  await evaluate("(()=>{const tab=[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent.trim()==='Scenery');tab?.click();})()");await delay(300);
