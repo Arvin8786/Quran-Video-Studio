@@ -19,6 +19,8 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 // A phone on a decent 4G connection: 150 ms to start, then 1.5 MB a second.
 const LATENCY=150,BYTES_PER_SECOND=1.5*1024*1024,CPU_SLOWDOWN=4;
 let server,chrome,socket;const results=[];
+// If anything stalls, say where and stop, rather than leaving the check running for hours.
+let stage='starting';const watchdog=setTimeout(()=>{console.log(`::error title=Phone export (${label})::Stalled at: ${stage}`);process.exit(1);},15*60000);watchdog.unref();
 async function until(check,message,timeout=20000){const end=Date.now()+timeout;while(Date.now()<end){if(await check())return;await delay(150);}throw new Error(message);}
 async function listen(server){await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));return `http://127.0.0.1:${server.address().port}`;}
 try{
@@ -57,12 +59,12 @@ try{
    response.catch(error=>{if(!error.message.includes('Invalid InterceptionId'))errors.push(error.message);});
   }
  });
- const evaluate=async expression=>{const result=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});if(result.exceptionDetails)throw new Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
+ const evaluate=async expression=>{stage=`evaluate ${expression.slice(0,80)}`;const result=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});if(result.exceptionDetails)throw new Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
  const click=text=>evaluate(`(()=>{const buttons=[...document.querySelectorAll('button')].filter(button=>button.offsetParent!==null);const button=buttons.find(b=>b.getAttribute('aria-label')===${JSON.stringify(text)})||buttons.find(b=>b.textContent.trim()===${JSON.stringify(text)})||buttons.find(b=>b.textContent.includes(${JSON.stringify(text)}));if(!button)throw new Error('Missing visible button: '+${JSON.stringify(text)});if(button.disabled)throw new Error('Disabled button: '+${JSON.stringify(text)});button.click();})()`);
  // textContent, not innerText: on a phone the preview's status line sits on step 2 and is hidden on step 1.
  const contains=text=>evaluate(`(document.body?.textContent||'').includes(${JSON.stringify(text)})`);
  const visible=selector=>evaluate(`(()=>{const node=document.querySelector(${JSON.stringify(selector)});if(!node)return false;const box=node.getBoundingClientRect();return box.width>0&&box.height>0;})()`);
- const shot=async name=>{for(const [format,extension] of [['png','png'],['jpeg','jpg']]){const image=await send('Page.captureScreenshot',format==='jpeg'?{format,quality:62}:{format});fs.writeFileSync(`/tmp/phone-${name}.${extension}`,Buffer.from(image.data,'base64'));}};
+ const shot=async name=>{stage=`screenshot ${name}`;for(const [format,extension] of [['png','png'],['jpeg','jpg']]){const image=await send('Page.captureScreenshot',format==='jpeg'?{format,quality:62}:{format});fs.writeFileSync(`/tmp/phone-${name}.${extension}`,Buffer.from(image.data,'base64'));}};
  await send('Runtime.enable');await send('Page.enable');await send('Network.enable');
  // No browser cache, so every export really downloads its scene and recitation, as on a first visit.
  await send('Network.setCacheDisabled',{cacheDisabled:true});await send('Fetch.enable',{patterns:[{urlPattern:'*'}]});
