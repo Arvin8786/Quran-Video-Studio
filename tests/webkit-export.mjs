@@ -29,16 +29,17 @@ try{
   if(url.pathname.endsWith('.mp4'))return route.fulfill({status:200,contentType:'video/mp4',headers:{'Access-Control-Allow-Origin':'*'},body:scene});
   return route.abort();});
  await page.goto(`http://127.0.0.1:${server.address().port}${prefix}`);
- await page.waitForFunction(()=>document.body.innerText.includes('Ready: THE REALITY OF DEATH'),null,{timeout:60000});
- const features=await page.evaluate(()=>({VideoEncoder:typeof VideoEncoder,VideoFrame:typeof VideoFrame,AudioEncoder:typeof AudioEncoder,OfflineAudioContext:typeof OfflineAudioContext,MediaRecorder:typeof MediaRecorder,share:typeof navigator.share,opfs:typeof navigator.storage?.getDirectory}));
+ const features=await page.evaluate(()=>({VideoEncoder:typeof VideoEncoder,VideoFrame:typeof VideoFrame,AudioEncoder:typeof AudioEncoder,OfflineAudioContext:typeof OfflineAudioContext,MediaRecorder:typeof MediaRecorder,share:typeof navigator.share,opfs:typeof navigator.storage?.getDirectory,writable:typeof FileSystemFileHandle!=='undefined'&&'createWritable' in FileSystemFileHandle.prototype,userAgent:navigator.userAgent}));
  console.log(`::notice title=WebKit features::${JSON.stringify(features)}`);
+ // textContent: on a phone-sized page the status line sits on the hidden style step.
+ await page.waitForFunction(()=>document.body.textContent.includes('Ready: THE REALITY OF DEATH'),null,{timeout:90000});
  await page.waitForTimeout(1500);
- const mode=await page.evaluate(()=>document.querySelector('.export-mode')?.innerText.replace(/\s+/g,' ')||'(mode line not shown)');
+ const mode=await page.evaluate(()=>document.querySelector('.export-mode')?.textContent.replace(/\s+/g,' ')||'(mode line not shown)');
  console.log(`::notice title=WebKit export mode::${mode}`);
  await page.evaluate(()=>{window.__lastExport=null;document.querySelector('.export-action').click();});
  const started=Date.now();
- await page.waitForFunction(()=>window.__lastExport||/could not|cannot|not supported/i.test(document.querySelector('.preview-status')?.innerText||''),null,{timeout:300000});
- const result=await page.evaluate(()=>window.__lastExport||{failed:document.querySelector('.preview-status')?.innerText});
+ await page.waitForFunction(()=>window.__lastExport||/could not|cannot|not supported/i.test(document.querySelector('.preview-status')?.textContent||''),null,{timeout:300000});
+ const result=await page.evaluate(()=>window.__lastExport||{failed:document.querySelector('.preview-status')?.textContent});
  console.log(`::notice title=WebKit export::${((Date.now()-started)/1000).toFixed(1)}s from tap, ${JSON.stringify(result)}`);
 }catch(error){console.log(`::warning title=WebKit export::${String(error?.message||error).slice(0,1500)}`);}
 finally{await browser.close();server.close();fs.rmSync(temporary,{recursive:true,force:true});}
