@@ -34,7 +34,8 @@ try{
  // textContent: on a phone-sized page the status line sits on the hidden style step.
  await page.waitForFunction(()=>document.body.textContent.includes('Ready: THE REALITY OF DEATH'),null,{timeout:90000});
  await page.waitForTimeout(1500);
- // A picture of the verse as WebKit draws it with the bundled font.
+ // A picture of the verse as WebKit draws it with the bundled font. On a phone the preview is on step 2.
+ await page.locator('.stepper button').nth(1).click().catch(()=>{});await page.waitForTimeout(1500);
  await page.locator('canvas[aria-label="Video preview"]').screenshot({path:'/tmp/webkit-new.jpg',type:'jpeg',quality:70}).catch(error=>console.log(`::warning title=WebKit picture::${error.message}`));
  const mode=await page.evaluate(()=>document.querySelector('.export-mode')?.textContent.replace(/\s+/g,' ')||'(mode line not shown)');
  console.log(`::notice title=WebKit export mode::${mode}`);
