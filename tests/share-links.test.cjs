@@ -36,3 +36,9 @@ test('Muse has no custom address, so a phone uses its normal web address and not
  assert.equal(appLink('muse',IPHONE).universal,true);
  assert.equal(shareCaption('muse',{title:'T',hashtags:['#a','#b','#c']}),'T\n\n#a #b #c');
 });
+
+test('the full caption has the title, description and any hashtags not already in it',async()=>{
+ const {fullCaption}=await import('../src/share-links.js');
+ assert.equal(fullCaption({title:'T',description:'D #a',hashtags:['#a','#b']}),'T\n\nD #a\n\n#b');
+ assert.equal(fullCaption({title:'T'}),'T');
+});

@@ -4,7 +4,7 @@ import {DIRECT_POSTING,apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfi
 import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
 import {copyText} from './clipboard.js';
 import {DEFAULT_LESSON,TRANSLATION_NAME,lessonQuote,lessonReference,lessonVerses} from './quran-lessons.js';
-import {appLink,shareCaption,SHARE_APPS} from './share-links.js';
+import {appLink,shareCaption,fullCaption,SHARE_APPS} from './share-links.js';
 import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,usableExportSize,formatClock,isLongScene,estimateExportBytes,qualityLabel,exportCapacity,longestExport} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
 import { connectYoutube, disconnectYoutube, googleClientId, loadGoogleSignIn, saveGoogleClientId, saveYoutubeProfile, uploadToYoutube, youtubeProfile } from './youtube-direct.js';
@@ -2487,9 +2487,11 @@ export default function App() {
       const link = document.createElement('a'); link.href = downloadUrl || URL.createObjectURL(asset.file); link.download = asset.file.name; link.click();
       setShareStatus('This browser cannot share video files, so the video was saved to your downloads instead.'); return;
     }
+    // The caption is copied in the same tap, before the share menu opens, so it is ready to paste in TikTok, Instagram or WhatsApp.
+    const copying = copyText(fullCaption(asset.metadata)).catch(() => false);
     try {
       await navigator.share({ files: [asset.file], title: asset.metadata.title });
-      setShareStatus('');
+      setShareStatus(await copying ? 'Caption copied. Paste it when you post the video.' : '');
     } catch (error) {
       if (error.name === 'AbortError') return;
       setShareStatus(error.name === 'NotAllowedError' ? 'Your phone needs one more tap to share. Tap Share video again.' : 'The video could not be shared. Tap Save video, then upload it from your gallery.');
