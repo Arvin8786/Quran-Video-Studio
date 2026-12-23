@@ -4,8 +4,8 @@ import {DIRECT_POSTING,apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfi
 import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
 import {copyText} from './clipboard.js';
 import {DEFAULT_LESSON,TRANSLATION_NAME,lessonQuote,lessonReference,lessonVerses} from './quran-lessons.js';
-import {appLink,shareCaption,SHARE_APPS} from './share-links.js';
-import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,usableExportSize,formatClock,isLongScene,estimateExportBytes,exportCapacity,longestExport} from './browser-renderer.js';
+import {appLink,shareCaption,fullCaption,SHARE_APPS} from './share-links.js';
+import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,usableExportSize,formatClock,isLongScene,estimateExportBytes,qualityLabel,exportCapacity,longestExport} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
 import { connectYoutube, disconnectYoutube, googleClientId, loadGoogleSignIn, saveGoogleClientId, saveYoutubeProfile, uploadToYoutube, youtubeProfile } from './youtube-direct.js';
 
@@ -100,7 +100,7 @@ function wrapLines(ctx, text, maxWidth) {
 }
 
 // Generate Titles, Detailed Descriptions, Reciter Credits & Hashtags Kit
-function generateCaptionsKit({ mode, platform, titleStyle, selectedSurah, selectedLesson, selectedReciter }) {
+function generateCaptionsKit({ mode, platform, titleStyle, selectedSurah, selectedLesson, selectedReciter, quality = '1080p Full HD' }) {
   const reciterMeta = RECITERS_METADATA[selectedReciter] || RECITERS_METADATA['Husary_128kbps'];
   let title = '';
   let description = '';
@@ -111,12 +111,12 @@ function generateCaptionsKit({ mode, platform, titleStyle, selectedSurah, select
     title = titleStyle === 'emotional'
       ? `Peaceful Nature Scenery 🌿 Calming Mind Relaxation, Deep Sleep & Stress Relief`
       : titleStyle === 'seo'
-      ? `Scenic Nature Video | 1080p Full HD Pure Nature Loop for Meditation & Study`
+      ? `Scenic Nature Video | ${quality} Pure Nature Loop for Meditation & Study`
       : `Play this peaceful nature video to calm your mind & sleep peacefully 🌊`;
 
     creditsFormatted = `🌿 SOUNDSCAPE & VISUAL ATTRIBUTION:
 • Visual Scenery: 100% Royalty-Free Cinematic Nature Loop (Pexels / Licensed)
-• Format: 1080p Full HD video
+• Format: ${quality} video
 • Purpose: Pure Mind Relaxation, Peaceful Environment, Sleep & Meditation`;
 
     hashtags = ['#NatureLoop', '#MindRelaxation', '#PeacefulEnvironment', '#RelaxingNature', '#DeepSleep', '#NatureSounds', '#Meditation', '#StressRelief'];
@@ -127,7 +127,7 @@ function generateCaptionsKit({ mode, platform, titleStyle, selectedSurah, select
 Immerse yourself in clean, uninterrupted natural scenery. This pure video loop is crafted to create a serene environment—perfect for relaxing after a long day, deep restorative sleep, stress relief, reading, or quiet focus.
 
 ✨ VIDEO HIGHLIGHTS:
-• Format: 1080p Full HD video
+• Format: ${quality} video
 • Visuals: Uninterrupted natural scenery
 • Usage: Relaxation, Deep Sleep, Insomnia Relief, Meditation, Study
 
@@ -179,7 +179,7 @@ ${hashtags.join(' ')}`;
 • Riwayah: ${reciterMeta.riwayah}
 • Style: ${reciterMeta.style}
 • Audio Courtesy: EveryAyah Public Recitation Archive
-• Video Production: Quran Video Studio by ProEase Labs (1080p Full HD)`;
+• Video Production: Quran Video Studio by ProEase Labs (${quality})`;
 
     hashtags = [
       '#QuranReminder',
@@ -276,7 +276,7 @@ ${creditsFormatted}
 
 🎬 VIDEO PRODUCTION & TECHNICAL SPECS:
 • Studio: Quran Video Studio by ProEase Labs
-• Video Quality: 1080p Full HD
+• Video Quality: ${quality}
 • Audio: High-Fidelity Synchronized Audio
 • Visuals: Cinematic Royalty-Free Nature Background Loop (Pexels / Licensed)
 • Overlay: Uthmani script with transliteration and English translation
@@ -752,6 +752,7 @@ export default function App() {
   const [renderPhase, setRenderPhase] = useState('');
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderEngine,setRenderEngine]=useState('browser');
+  const [knownDurations,setKnownDurations]=useState({});
   const [exportSize,setExportSizeState]=useState(()=>{try{return EXPORT_SIZES.some(([id])=>id===localStorage.getItem('proease_export_size'))?localStorage.getItem('proease_export_size'):'720p';}catch{return '1080p';}});
   const setExportSize=value=>{setExportSizeState(value);try{localStorage.setItem('proease_export_size',value);}catch{}};
   const [exportSupport,setExportSupport]=useState({fast:false,sizes:{},checked:false});
@@ -1016,6 +1017,7 @@ export default function App() {
           ctx.decodeAudioData(bufCopy, resolve, reject);
         });
         audioBufferCacheRef.current.set(url, decoded);
+        setKnownDurations(previous => previous[url] === decoded.duration ? previous : Object.fromEntries([...Object.entries(previous).slice(-400), [url, decoded.duration]]));
         while (audioBufferCacheRef.current.size > 12) audioBufferCacheRef.current.delete(audioBufferCacheRef.current.keys().next().value);
         return decoded;
       } catch (err) {
@@ -2251,7 +2253,8 @@ export default function App() {
     titleStyle: captionsTitleStyle,
     selectedSurah,
     selectedLesson: lessonWithQuote,
-    selectedReciter
+    selectedReciter,
+    quality: qualityLabel(renderEngine === 'browser' && exportSupport.fast && !(() => { try { return localStorage.getItem('proease_export_engine') === 'recorder'; } catch { return false; } })() ? usableExportSize(exportSize, exportSupport) : '1080p')
   });
 
   const copyToClipboard = async (text, fieldName) => {
@@ -2484,9 +2487,11 @@ export default function App() {
       const link = document.createElement('a'); link.href = downloadUrl || URL.createObjectURL(asset.file); link.download = asset.file.name; link.click();
       setShareStatus('This browser cannot share video files, so the video was saved to your downloads instead.'); return;
     }
+    // The caption is copied in the same tap, before the share menu opens, so it is ready to paste in TikTok, Instagram or WhatsApp.
+    const copying = copyText(fullCaption(asset.metadata)).catch(() => false);
     try {
       await navigator.share({ files: [asset.file], title: asset.metadata.title });
-      setShareStatus('');
+      setShareStatus(await copying ? 'Caption copied. Paste it when you post the video.' : '');
     } catch (error) {
       if (error.name === 'AbortError') return;
       setShareStatus(error.name === 'NotAllowedError' ? 'Your phone needs one more tap to share. Tap Share video again.' : 'The video could not be shared. Tap Save video, then upload it from your gallery.');
@@ -2543,5 +2548,5 @@ export default function App() {
  canvasRef,videoRef,audioRefA,audioRefB,isBackendRendering,handleBackendVideoRender,startPlaybackOrRecording,stopPlayback,filteredPresets,captionsKit,
  copyToClipboard,publishToConnectedAccounts,handleToggleAutoPost,handleDisconnectSocial,handleVerifyAndSaveToken,handleLaunchOAuthPopup,handleConnectYoutubeDirect,googleClientId,handleNativeShare,handleOpenInApp,
  tikTokCreator,tikTokSettings,setTikTokSettings,renderEngine,setRenderEngine,natureDuration,setNatureDuration,natureSound,setNatureSound,serviceState,serviceVersion,saveServiceConfig,serviceConfig,completedAsset,updateAsset,isPublishing,inspectorTab,setInspectorTab,workspaceTab,setWorkspaceTab,mobileMenuOpen,setMobileMenuOpen,
- setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,exportInfo,prepareExport,downloadFilename,natureVolume,setNatureVolume,natureUnder,setNatureUnder,capacity,authForm,setAuthForm,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
+ setLoadVersion,loadError,backgroundStatus,renderPhase,renderProgress,exportSize,setExportSize,exportSupport,exportInfo,prepareExport,knownDurations,downloadFilename,natureVolume,setNatureVolume,natureUnder,setNatureUnder,capacity,authForm,setAuthForm,PRESET_VIDEOS,RECITERS_METADATA,buildPtpReflectionPackage,generateAIShortsScript}}/>;
 }

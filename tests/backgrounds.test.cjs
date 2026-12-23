@@ -83,3 +83,24 @@ test('Nature sounds repeat exactly, and the sound loop is a whole number of audi
  const hour=estimateExportBytes('720p',3600,isLongScene('nature',3600))/2**30;assert.ok(hour>1&&hour<1.3,`${hour}`);
  const minutes=longestExport({bytes:350*2**20},'720p','nature')/60;assert.ok(minutes>15&&minutes<25,`${minutes}`);
 });
+
+test('captions name the size that was exported, not always 1080p',async()=>{
+ const {qualityLabel}=await renderer;
+ assert.equal(qualityLabel('720p'),'720p HD');
+ assert.equal(qualityLabel('1080p'),'1080p Full HD');
+ assert.equal(qualityLabel('2160p'),'4K Ultra HD');
+ const studio=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../src/Studio.jsx'),'utf8');
+ assert.equal((studio.match(/1080p Full HD/g)||[]).length,1,'only the default may say 1080p Full HD');
+ assert.match(studio,/quality: qualityLabel\(/);
+});
+
+test('length estimate before the recitation loads is close to the real length',async()=>{
+ const {recitationSeconds}=await renderer;
+ const fs=require('node:fs'),path=require('node:path');
+ const baqarah=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../public/quran/2.json'),'utf8'));
+ const kursi=[{...baqarah[254],audioUrl:'a'}];
+ const guess=recitationSeconds(kursi);
+ assert.ok(guess>45&&guess<75,`Ayat al-Kursi guessed at ${guess} s, real is about 60 s`);
+ assert.equal(recitationSeconds(kursi,{a:61.2}),61.2,'loaded audio gives the real length');
+ assert.equal(recitationSeconds(kursi,{a:60},2),30,'playback speed shortens it');
+});

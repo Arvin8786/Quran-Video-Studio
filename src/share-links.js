@@ -31,3 +31,9 @@ export function shareCaption(platform,{title='',description='',hashtags=[]}={}){
   if(platform==='instagram')return `${title}\n\n${tags(8)}`.trim();
   return `${title}\n\n${tags(5)}`.trim();
 }
+
+/** Title, description and hashtags in one block: what Share copies and Copy caption gives. Hashtags already in the description are not repeated. */
+export function fullCaption({title='',description='',hashtags=[]}={}){
+  const missing=hashtags.filter(tag=>!description.includes(tag));
+  return [title,description,missing.join(' ')].filter(Boolean).join('\n\n').trim();
+}

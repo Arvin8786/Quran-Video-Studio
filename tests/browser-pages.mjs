@@ -118,7 +118,11 @@ try{
  const after=await exportAndWait();assert.equal(after.fast,true,'The fast renderer was not used in Chrome');
  await until(()=>contains('video ready in'),'Full export did not finish');
  // Open-in-app buttons: five apps; on a computer they open the website in a new tab.
- assert.deepEqual(await evaluate("[...document.querySelectorAll('.app-share-button')].map(button=>button.lastChild.textContent.trim())"),['TikTok','Facebook','YouTube','Instagram','Threads','Muse']);
+ assert.deepEqual(await evaluate("[...document.querySelectorAll('.app-share-button')].map(button=>button.lastChild.textContent.trim())"),['TikTok','Instagram','Facebook','YouTube','Threads','Muse']);
+ // The finished video shows its title and description, and the TikTok and Instagram buttons are in view, not folded away.
+ assert.ok(await evaluate("(()=>{const box=document.querySelector('.caption-preview');return !!box&&box.textContent.includes('Al-Fatihah')})()"),'The caption preview with the title is missing');
+ assert.ok(await evaluate("!document.querySelector('.post-to-app .app-share-button').closest('details')"),'TikTok and Instagram buttons should not be hidden');
+ assert.equal(await evaluate("document.querySelector('[aria-label=\"Render engine\"] option[value=service]').textContent"),'Processing service · not set up');
  await evaluate("window.__opened=[];window.open=url=>{window.__opened.push(url);return null;}");
  await click('Threads');await until(()=>evaluate('window.__opened.length===1'),'Threads button did not open anything');
  assert.match(await evaluate('window.__opened[0]'),/^https:\/\/www\.threads\.com\//);
