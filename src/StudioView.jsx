@@ -1,4 +1,5 @@
 import {DIRECT_POSTING} from './service.js';
+import proeaseLabsMark from './assets/proease-labs-mark.png';
 import {SHARE_APPS,fullCaption,deviceKind} from './share-links.js';
 import {recorderMime,NATURE_SOUND_OPTIONS,NATURE_LENGTH_OPTIONS,EXPORT_SIZES,exportDimensions,usableExportSize,estimateExportBytes,formatClock,longestExport,recitationSeconds} from './browser-renderer.js';
 import {googleLoginClientId,renderGoogleButton,exchangeGoogleCredential} from './google-login.js';
@@ -348,7 +349,7 @@ export default function StudioView(props) {
         }}><Globe size={18} />Publishing history</button>
         </>}
       </nav>
-      <button className="rail-help" onClick={() => setShowHelp(true)}><CircleHelp size={17} />Getting started<ArrowUpRight size={14} /></button><div className="rail-footer"><span className="mini-avatar">PL</span><span>Quran Video Studio<small>A proud product of ProEase Labs™</small></span></div>
+      <button className="rail-help" onClick={() => setShowHelp(true)}><CircleHelp size={17} />Getting started<ArrowUpRight size={14} /></button><div className="rail-footer"><img className="mini-avatar" src={proeaseLabsMark} alt="" aria-hidden="true" /><span>Quran Video Studio<small>A proud product of ProEase Labs™</small></span></div>
     </aside>
     {mobileMenuOpen && <button className="rail-backdrop" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
     <div className="app-content" id="studio"><header className="app-topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}><Menu size={20} /></button><span>Workspace</span><ChevronRight size={14} /><strong>{workspaceTab === 'history' ? 'Publishing history' : 'Video studio'}</strong></div><div className="topbar-actions"><button className="icon-button" aria-label="Open studio guide" onClick={() => setShowHelp(true)}><CircleHelp size={18} /></button><button className="icon-button" aria-label="Publishing service settings" onClick={()=>{setServiceForm(serviceConfig());setShowServiceSettings(true);}}><Settings2 size={18}/></button></div></header>
@@ -447,7 +448,7 @@ export default function StudioView(props) {
           </section><div className="manual-links"><span>Prefer to upload yourself?</span><a href="https://www.tiktok.com/creator-center/upload" target="_blank" rel="noopener noreferrer">TikTok<ArrowUpRight size={12} /></a><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram<ArrowUpRight size={12} /></a></div></aside>
         </div>
         <div className="step-bar" role="navigation" aria-label="Step navigation">{stepIndex > 0 && <button className="button button-secondary step-back" onClick={() => goToStep(STEPS[stepIndex - 1][0])} aria-label="Previous step"><ArrowLeft size={17} /></button>}<div className="step-bar-copy"><small>Step {stepIndex + 1} of 3</small><strong>{selectionLabel}</strong></div>{step === 'pick' && <button className="button button-primary step-next" onClick={() => goToStep('style')}>Style<ArrowRight size={16} /></button>}{step === 'style' && <button className="button button-primary step-next" onClick={() => goToStep('export')}>Export<ArrowRight size={16} /></button>}{step === 'export' && (completedAsset && !isBackendRendering ? <button className="button button-primary step-next" onClick={handleNativeShare}><Share2 size={16} />{canShareFile ? 'Share' : 'Save'}</button> : <button className="button button-primary step-next" disabled={!canExport} onClick={handleBackendVideoRender}>{isBackendRendering ? <LoaderCircle size={16} className="spin" /> : <Download size={16} />}{isBackendRendering ? `${Math.round((renderProgress || 0) * 100)}%` : 'Export'}</button>)}</div>
-        <footer className="studio-footer"><span><MoonStar size={14} />Quran Video Studio</span><span className="proease-mark"><span className="proease-mark-badge" aria-hidden="true">PL</span><span>A proud product of <b>ProEase Labs</b><sup>™</sup></span></span><button onClick={() => setShowHelp(true)}>Help<ArrowUpRight size={12} /></button></footer>
+        <footer className="studio-footer"><span><MoonStar size={14} />Quran Video Studio</span><span className="proease-mark"><img className="proease-mark-badge" src={proeaseLabsMark} alt="" aria-hidden="true" /><span>A proud product of <b>ProEase Labs</b><sup>™</sup></span></span><button onClick={() => setShowHelp(true)}>Help<ArrowUpRight size={12} /></button></footer>
       </>}
       </div>
     </div>
