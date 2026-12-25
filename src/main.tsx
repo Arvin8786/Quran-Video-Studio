@@ -1,3 +1,4 @@
+import './no-right-click.js';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 // The Arabic font ships with the app (SIL Open Font License), so Quran text never depends on another website.
