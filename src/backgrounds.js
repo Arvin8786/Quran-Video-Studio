@@ -261,7 +261,7 @@ export const sceneCategory = url => PRESET_VIDEOS.find(item => item.videoUrl ===
 
 // ---- Search ----
 export const SEARCH_PROVIDERS = [
-  { id: 'pexels', name: 'Pexels', keyUrl: 'https://www.pexels.com/api/new/', note: 'Free key, 200 searches an hour.' },
+  { id: 'pexels', name: 'Pexels', keyUrl: 'https://www.pexels.com/api/new/', note: 'Pexels has paused new keys. A key you already have still works.' },
   { id: 'pixabay', name: 'Pixabay', keyUrl: 'https://pixabay.com/api/docs/', note: 'Free key after you sign in, 100 searches a minute.' },
   { id: 'coverr', name: 'Coverr', keyUrl: 'https://coverr.co/developers', note: 'Free key, 50 searches an hour. Free keys ask for a “Videos by Coverr” credit.' },
 ];

@@ -108,3 +108,11 @@ test('length estimate before the recitation loads is close to the real length',a
  assert.equal(recitationSeconds(kursi,{a:61.2}),61.2,'loaded audio gives the real length');
  assert.equal(recitationSeconds(kursi,{a:60},2),30,'playback speed shortens it');
 });
+
+test('The search screen credits Coverr as its free key asks, and says Pexels has paused new keys',async()=>{
+ const {SEARCH_PROVIDERS}=await backgrounds;
+ assert.match(SEARCH_PROVIDERS.find(item=>item.id==='pexels').note,/paused new keys/);
+ const view=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../src/StudioView.jsx'),'utf8');
+ assert.match(view,/<a href="https:\/\/coverr\.co"[^>]*>Videos by Coverr<\/a>/);
+ assert.match(view,/\{provider\.note\}/);
+});
