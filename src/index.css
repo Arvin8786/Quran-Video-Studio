@@ -772,3 +772,4 @@ select option { background: var(--surface-2); color: var(--ink) }
   .poster-actions { grid-template-columns: 1fr 1fr }
   .poster-actions .button-primary { grid-column: 1 / -1 }
 }
+.poster-themes > button[aria-label="Desert sand"] { color: #2e1e08; text-shadow: none }
