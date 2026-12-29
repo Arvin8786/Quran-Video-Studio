@@ -110,17 +110,23 @@ To add a passage, put `[surah, first ayah, last ayah, title]` under its theme an
 
 ## Background scenes and search keys
 
-**Scenery → Curated** has free clips from Pexels and Mixkit (sea, forest, river, rain, mountain, meadow and sky). Every curated scene has a backup clip from the other library: if a clip does not load within 15 seconds, the next one is used, and if all fail the studio says so and you can pick another scene or **Studio gradient**.
+**Scenery → Curated** has 80 free clips from Pexels and Mixkit (sea, forest, river, rain, mountain, meadow, sky, desert and snow). Every curated scene has a backup clip: if a clip does not load within 15 seconds, the next one is used, and if all fail the studio says so and you can pick another scene or **Studio gradient**.
 
-**Scenery → Search** searches Pexels, Pixabay and Coverr together. Each needs its own free key, entered under **Search keys** and kept only in that browser:
+**Scenery → Search** uses free libraries only. Two need no key and are always searched:
+
+| Library | Key | Notes |
+| --- | --- | --- |
+| NASA Image and Video Library | none | Space and Earth footage; generally not under copyright, and must not suggest NASA endorses the video |
+| Wikimedia Commons | none | Only public-domain and CC0 clips (no credit needed). Commons serves WebM, so it is searched only in browsers that play WebM |
+
+Two more give a free key, entered under **Search keys** and kept only in that browser:
 
 | Library | Get a key | Free limit |
 | --- | --- | --- |
-| Pexels | <https://www.pexels.com/api/new/> | 200 searches an hour |
 | Pixabay | <https://pixabay.com/api/docs/> (sign in, the key is shown on that page) | 100 searches a minute |
-| Coverr | <https://coverr.co/developers> | 50 searches an hour; free keys must show the "Videos by Coverr" credit, which the Search tab does |
+| Pexels | <https://www.pexels.com/api/new/> | Pexels has paused new keys; an existing key still works |
 
-Keys can also be set at build time as `VITE_PEXELS_API_KEY`, `VITE_PIXABAY_API_KEY` and `VITE_COVERR_API_KEY`, but anything in a `VITE_*` variable is public in the published site, so only use keys you are happy to share. Videos over 70 MB download in full; upload those through the platform's own site.
+Keys can also be set at build time as `VITE_PEXELS_API_KEY` and `VITE_PIXABAY_API_KEY`, but anything in a `VITE_*` variable is public in the published site, so only use keys you are happy to share. Videos over 70 MB download in full; upload those through the platform's own site.
 
 Reflection voiceover uses browser speech synthesis for preview only; exported reflections use a 15-second calm tone. It does not silently claim to include synthesized narration.
 

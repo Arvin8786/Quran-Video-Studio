@@ -1208,7 +1208,7 @@ export default function App() {
     try {
       const {results, errors, missingKeys} = await searchBackgrounds(searchQuery, {portrait: aspectRatio === '9:16'});
       setSearchResults(results);
-      if (missingKeys.length === SEARCH_PROVIDERS.length) setShareStatus('Searched NASA\u2019s free library. Add a free Pixabay or Coverr key for many more clips.');
+      if (missingKeys.length === SEARCH_PROVIDERS.length) setShareStatus('Searched the free libraries. Add a free Pixabay key for many more clips.');
       else if (!results.length) setShareStatus(errors.length ? errors.join(' ') : 'No scenes found. Try other words.');
       else if (errors.length) setShareStatus(errors.join(' '));
     } finally { setSearching(false); }

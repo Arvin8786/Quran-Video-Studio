@@ -1,8 +1,8 @@
 // Background scenery: curated clips from free stock libraries, plus search through each library's own API.
 // Every clip lists several sources. If one will not load, the studio quietly tries the next one.
 // Licences: Pexels (pexels.com/license), Mixkit Stock Video Free License (mixkit.co/license), Pixabay Content
-// License and Coverr's licence all allow use in videos without payment. Coverr's free API asks for a credit link.
-// NASA's image and video library needs no key; its media is generally not under copyright (nasa.gov/nasa-brand-center/images-and-media).
+// License allow use in videos without payment.
+// NASA's image and video library and Wikimedia Commons need no key; its media is generally not under copyright (nasa.gov/nasa-brand-center/images-and-media).
 
 const PEXELS_PRESETS = [
   // Sea & Ocean
@@ -263,12 +263,24 @@ export const sceneCategory = url => PRESET_VIDEOS.find(item => item.videoUrl ===
 export const SEARCH_PROVIDERS = [
   { id: 'pexels', name: 'Pexels', keyUrl: 'https://www.pexels.com/api/new/', note: 'Pexels has paused new keys. A key you already have still works.' },
   { id: 'pixabay', name: 'Pixabay', keyUrl: 'https://pixabay.com/api/docs/', note: 'Free key after you sign in, 100 searches a minute.' },
-  { id: 'coverr', name: 'Coverr', keyUrl: 'https://coverr.co/developers', note: 'Free key, 50 searches an hour. Free keys ask for a “Videos by Coverr” credit.' },
 ];
 // Libraries that need no key: they always join a search.
 export const FREE_SEARCH_PROVIDERS = [
   { id: 'nasa', name: 'NASA', note: 'No key needed. Space and Earth footage from NASA\u2019s public library.' },
+  { id: 'commons', name: 'Wikimedia Commons', note: 'No key needed. Only public-domain and CC0 clips, which need no credit. WebM files, so only browsers that play WebM search it.', needsWebm: true },
 ];
+/** Whether this browser can play the WebM files Wikimedia Commons serves (iPhones before iOS 17.4 cannot). */
+export function playsWebm() {
+  try { return typeof document !== 'undefined' && document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== ''; } catch { return false; }
+}
+// Commons keeps smaller copies of each video next to the original; try 720p, then 480p, then the original.
+const commonsCopies = url => {
+  const match = /^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(.+\/([^/]+))$/.exec(url);
+  if (!match) return [url];
+  const [, root, path, name] = match;
+  return [`${root}/transcoded/${path}/${name}.720p.vp9.webm`, `${root}/transcoded/${path}/${name}.480p.vp9.webm`, `${root}/transcoded/${path}/${name}.720p.webm`, url];
+};
+const FREE_LICENCE = /^(public domain|pd|cc0|cc-zero)/i;
 const build = import.meta.env || {};
 const KEY_PREFIX = 'proease_search_key_';
 export function searchKey(provider) {
@@ -302,6 +314,17 @@ const SEARCHERS = {
       return sources.length && { id: `pixabay-${hit.id}`, provider: 'Pixabay', title: hit.tags ? hit.tags.split(',')[0] : `Pixabay ${hit.id}`, thumb, sources };
     }).filter(Boolean);
   },
+  // Wikimedia Commons: searched for video files, keeping only public-domain and CC0 clips.
+  async commons(query) {
+    const params = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6', gsrsearch: `filetype:video ${query}`, gsrlimit: '40', prop: 'imageinfo', iiprop: 'url|mime|extmetadata', iiurlwidth: '480', iiextmetadatafilter: 'LicenseShortName|ObjectName' });
+    const data = await getJson(`https://commons.wikimedia.org/w/api.php?${params}`, {}, 'Wikimedia Commons');
+    return Object.values(data.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0)).map(page => {
+      const info = page.imageinfo?.[0], licence = info?.extmetadata?.LicenseShortName?.value || '';
+      if (!info?.url || !/video\/webm/.test(info.mime || '') || !FREE_LICENCE.test(licence.trim())) return null;
+      const title = info.extmetadata?.ObjectName?.value || String(page.title || '').replace(/^File:/, '').replace(/\.[^.]+$/, '');
+      return { id: `commons-${page.pageid}`, provider: 'Wikimedia Commons', title, thumb: info.thumburl || '', sources: commonsCopies(info.url) };
+    }).filter(Boolean).slice(0, 15);
+  },
   // NASA's media is generally free to use; it must not suggest NASA endorses the video.
   async nasa(query) {
     const data = await getJson(`https://images-api.nasa.gov/search?q=${encodeURIComponent(query)}&media_type=video`, {}, 'NASA');
@@ -313,16 +336,9 @@ const SEARCHERS = {
       return { id: `nasa-${id}`, provider: 'NASA', title: info.title || 'NASA clip', thumb, sources: [`${base}~medium.mp4`, `${base}~small.mp4`, `${base}~orig.mp4`] };
     }).filter(Boolean);
   },
-  async coverr(query, key) {
-    const data = await getJson(`https://api.coverr.co/videos?query=${encodeURIComponent(query)}&page_size=15&urls=true&api_key=${encodeURIComponent(key)}`, {}, 'Coverr');
-    return (data.hits || []).map(hit => {
-      const sources = [hit.urls?.mp4, hit.urls?.mp4_preview].filter(Boolean);
-      return sources.length && { id: `coverr-${hit.id}`, provider: 'Coverr', title: hit.title || 'Coverr clip', thumb: hit.thumbnail || hit.poster || '', sources };
-    }).filter(Boolean);
-  },
 };
 /** Searches every library that has a key. One library failing still returns the others' results. */
-export async function searchBackgrounds(query, { portrait = false, providers = [...SEARCH_PROVIDERS, ...FREE_SEARCH_PROVIDERS].map(item => item.id) } = {}) {
+export async function searchBackgrounds(query, { portrait = false, webm = playsWebm(), providers = [...SEARCH_PROVIDERS, ...FREE_SEARCH_PROVIDERS.filter(item => webm || !item.needsWebm)].map(item => item.id) } = {}) {
   const free = new Set(FREE_SEARCH_PROVIDERS.map(item => item.id));
   const active = providers.filter(id => free.has(id) || searchKey(id)), missingKeys = providers.filter(id => !free.has(id) && !searchKey(id));
   if (!active.length) return { results: [], errors: [], missingKeys };
