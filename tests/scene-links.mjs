@@ -40,5 +40,5 @@ for(const page of pages.slice(0,3)){const url=page.imageinfo[0].url,match=/^(htt
  for(const candidate of [`${match[1]}/transcoded/${match[2]}/${match[3]}.720p.vp9.webm`,url]){const result=await check(candidate,{video:true});console.log(`::notice title=Commons file::${page.title} ${candidate.endsWith('vp9.webm')?'720p':'original'}: ${result.status}, readable by the app: ${result.cors}`);}}
 }catch(error){console.log(`::warning title=Commons check::${error.message}`);}
 for(const problem of problems)console.log(`::error title=Scene link::${problem}`);
-console.log(`::notice title=Scenes::${PRESET_VIDEOS.length - problems.length} of ${PRESET_VIDEOS.length} scenes load`);
+const failing=new Set(problems.map(problem=>problem.split(':')[0]));console.log(`::notice title=Scenes::${PRESET_VIDEOS.length - failing.size} of ${PRESET_VIDEOS.length} scenes load fully`);
 assert.equal(problems.length,0,problems.join('\n'));
