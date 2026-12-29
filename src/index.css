@@ -716,3 +716,10 @@ select option { background: var(--surface-2); color: var(--ink) }
 .caption-preview details p{margin:6px 0 0;white-space:pre-line;font-size:.85rem;color:var(--muted);max-height:220px;overflow:auto}
 .post-to-app{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--gold-soft);border:1px solid var(--gold-line)}
 .post-to-app .app-share-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* Quran Studio logo: the book symbol in the menu, top bar and footer, the full logo in Getting started. */
+.brand-logo { object-fit: cover; padding: 0; background: #0b1430 }
+.footer-logo { width: 16px; height: 16px; border-radius: 4px; object-fit: cover }
+.topbar-logo { display: none; width: 30px; height: 30px; border-radius: 8px; object-fit: cover; box-shadow: 0 0 0 1px var(--gold-line) }
+.help-logo { display: block; width: min(220px, 60%); margin: 0 auto 16px; border-radius: 18px; box-shadow: 0 10px 30px -12px #000a }
+@media (max-width: 900px) { .topbar-logo { display: block } }

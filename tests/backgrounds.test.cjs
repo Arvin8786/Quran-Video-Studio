@@ -127,3 +127,12 @@ test('Only free libraries: no Coverr, Pexels says it has paused new keys, and th
  assert.doesNotMatch(view,/coverr/i);assert.match(view,/commons\.wikimedia\.org/);assert.match(view,/images\.nasa\.gov/);
  assert.match(view,/\{provider\.note\}/);
 });
+
+test('The Quran Studio logo is the app icon and the logo inside the app',()=>{
+ const fs=require('node:fs'),path=require('node:path'),root=path.resolve(__dirname,'..');
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),manifest=JSON.parse(fs.readFileSync(path.join(root,'public/manifest.webmanifest'),'utf8'));
+ assert.match(html,/rel="apple-touch-icon"[^>]*brand\/apple-touch-icon\.png/);assert.match(html,/rel="manifest"/);
+ for(const icon of manifest.icons)assert.ok(fs.existsSync(path.join(root,'public',icon.src)),icon.src);
+ const view=fs.readFileSync(path.join(root,'src/StudioView.jsx'),'utf8');
+ for(const cls of ['brand-logo','topbar-logo','footer-logo','help-logo'])assert.match(view,new RegExp(cls));
+});

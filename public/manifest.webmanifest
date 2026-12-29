@@ -1,0 +1,15 @@
+{
+  "name": "Quran Video Studio",
+  "short_name": "Quran Studio",
+  "description": "Quran recitation, lesson and nature videos, made on your phone. A proud product of ProEase Labs.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050d0c",
+  "theme_color": "#070b14",
+  "icons": [
+    { "src": "brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "brand/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
