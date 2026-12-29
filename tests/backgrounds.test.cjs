@@ -136,3 +136,11 @@ test('The Quran Studio logo is the app icon and the logo inside the app',()=>{
  const view=fs.readFileSync(path.join(root,'src/StudioView.jsx'),'utf8');
  for(const cls of ['brand-logo','topbar-logo','footer-logo','help-logo'])assert.match(view,new RegExp(cls));
 });
+
+test('Quran Studio links to the ProEase Labs homepage and its WhatsApp',async()=>{
+ const {PROEASE_LABS_HOME,PROEASE_LABS_WHATSAPP}=await import('../src/proease-links.js');
+ assert.equal(PROEASE_LABS_HOME,'https://proease-labs.onrender.com/');
+ assert.match(PROEASE_LABS_WHATSAPP,/^https:\/\/wa\.me\/601154443154\?text=/);
+ const view=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../src/StudioView.jsx'),'utf8');
+ assert.match(view,/Visit ProEase Labs/);assert.match(view,/Click here to view the ProEase Labs homepage/);assert.match(view,/WhatsApp ProEase Labs/);
+});
