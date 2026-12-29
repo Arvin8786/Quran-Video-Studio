@@ -65,6 +65,8 @@ try{
  const caption=await evaluate(`document.querySelector('.poster-canvas canvas').getAttribute('aria-label')`);
  assert.match(caption,/94:5–6/,'The poster names the verses');
  await evaluate(`window.scrollTo(0,0)`);await shot('1-verse');await posterShot('2-verse-image');
+ assert.equal(await evaluate(`document.documentElement.scrollWidth<=window.innerWidth+1`),true,'The verse page fits the phone width');
+ await evaluate(`document.querySelector('.poster-controls').scrollIntoView()`);await delay(400);await shot('1b-verse-controls');
  console.log(`::notice title=Verse poster::Surah 94:5–6 drawn from the app's own Quran text (${expected.length} characters of translation).`);
  // Story size and the Dusk look.
  await clickText('.poster-sizes button','Story');await evaluate(`document.querySelector('[aria-label="Dusk"]').click()`);await delay(800);await posterShot('3-verse-story');
@@ -80,6 +82,9 @@ try{
  assert.ok(source.hadiths[0].text.trim().length>20,'The source gave the hadith text');
  console.log(`::notice title=Hadith source::Sahih al-Bukhari 13 loaded live: ${source.hadiths[0].text.trim().length} characters, grades ${JSON.stringify(source.hadiths[0].grades||[])}.`);
  await evaluate(`window.scrollTo(0,0)`);await shot('4-hadith');await posterShot('5-hadith-image');
+ assert.equal(await evaluate(`document.documentElement.scrollWidth<=window.innerWidth+1`),true,'The hadith page fits the phone width');
+ await evaluate(`document.querySelector('.poster-controls').scrollIntoView()`);await delay(400);await shot('7-hadith-controls');
+ await evaluate(`document.querySelector('[aria-label="Show the Arabic"]').click()`);await delay(800);await posterShot('8-hadith-arabic');await evaluate(`document.querySelector('[aria-label="Show the Arabic"]').click()`);await delay(300);
  // A random short hadith from Sahih Muslim.
  await clickText('.poster-collections button','Sahih Muslim');await clickText('.poster-random','Find a short hadith');
  await until(()=>evaluate(`document.querySelector('.poster-source strong')?.textContent.startsWith('Sahih Muslim')`),'No short hadith from Sahih Muslim',60000);

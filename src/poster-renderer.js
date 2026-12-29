@@ -41,7 +41,7 @@ export function fitText(text, { width, height, max, min, lineHeight = 1.5, measu
 }
 
 const ARABIC_FONT = size => `700 ${size}px 'Amiri', 'Scheherazade New', serif`;
-const ENGLISH_FONT = (size, weight = 500) => `${weight} ${size}px 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif`;
+const ENGLISH_FONT = (size, weight = 500) => `${weight} ${size}px 'Plus Jakarta Sans', 'Inter', 'Amiri', system-ui, sans-serif`;
 
 /** Waits for the poster fonts so the first poster is not drawn with a fallback that drops Quranic marks. */
 export async function loadPosterFonts() {

@@ -738,13 +738,15 @@ select option { background: var(--surface-2); color: var(--ink) }
 
 /* Verse and hadith posters */
 .poster-studio { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 20px; align-items: start }
-.poster-controls { padding: 20px; display: grid; gap: 14px }
+.poster-studio > * { min-width: 0 }
+.poster-controls { padding: 20px; display: flex; flex-direction: column; gap: 14px }
+.poster-controls .field { margin: 0 }
 .poster-controls .editor-intro { margin-bottom: 2px }
 .poster-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end }
 .poster-row .button { height: 44px }
 .poster-random { width: 100% }
 .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: #ffffff08; border: 1px solid var(--border) }
-.segmented button { min-height: 44px; border-radius: 10px; font-size: 13px; font-weight: 650; color: var(--muted); display: grid; place-content: center; gap: 2px; padding: 6px 8px; line-height: 1.2 }
+.segmented button { min-width: 0; overflow-wrap: anywhere; min-height: 44px; border-radius: 10px; font-size: 13px; font-weight: 650; color: var(--muted); display: grid; place-content: center; gap: 2px; padding: 6px 8px; line-height: 1.2 }
 .segmented button small { font-size: 10px; font-weight: 500; opacity: .75 }
 .segmented button.active { background: linear-gradient(135deg, #e3b95e, #c9973c); color: #1a1205 }
 .poster-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; position: relative }
@@ -765,7 +767,7 @@ select option { background: var(--surface-2); color: var(--ink) }
 .poster-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; width: 100%; max-width: 460px }
 .poster-preview .help-copy { text-align: center }
 @media (max-width: 900px) {
-  .poster-studio { grid-template-columns: 1fr }
+  .poster-studio { grid-template-columns: minmax(0, 1fr) }
   .poster-preview { position: static; order: -1 }
   .poster-actions { grid-template-columns: 1fr 1fr }
   .poster-actions .button-primary { grid-column: 1 / -1 }

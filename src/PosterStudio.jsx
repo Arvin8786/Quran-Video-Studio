@@ -17,7 +17,8 @@ export default function PosterStudio({ kind, onStatus }) {
   const canvasRef = useRef(null);
   const [size, setSize] = useState('portrait');
   const [theme, setTheme] = useState(isHadith ? 'emerald' : 'night');
-  const [showArabic, setShowArabic] = useState(true);
+  // A hadith's Arabic starts with its full chain of narrators, so it is off until asked for.
+  const [showArabic, setShowArabic] = useState(!isHadith);
   const [photo, setPhoto] = useState(null);
   const [mark, setMark] = useState(null);
   const [fontsReady, setFontsReady] = useState(false);
@@ -122,7 +123,7 @@ export default function PosterStudio({ kind, onStatus }) {
       <div className="poster-themes">{POSTER_THEMES.map(([id, label, colours]) => <button key={id} aria-label={label} aria-pressed={!photo && theme === id} className={!photo && theme === id ? 'active' : ''} style={{ background: `linear-gradient(135deg, ${colours[0]}, ${colours[1]})` }} onClick={() => { setTheme(id); setPhoto(null); }}><span>{label}</span></button>)}
         <label className={`poster-photo${photo ? ' active' : ''}`}><input type="file" accept="image/*" aria-label="Use my own photo" onChange={choosePhoto} /><ImagePlus size={18} /><span>My photo</span></label>
         {photo && <button className="poster-photo-clear" aria-label="Remove my photo" onClick={() => setPhoto(null)}><X size={14} /></button>}</div>
-      <label className="autopost-option"><span><strong>Show the Arabic</strong><small>{isHadith ? 'The Arabic text from the same source.' : 'The Arabic text of the verse.'}</small></span><input type="checkbox" aria-label="Show the Arabic" checked={showArabic} onChange={event => setShowArabic(event.target.checked)} /><span className="switch-track" /></label>
+      <label className="autopost-option"><span><strong>Show the Arabic</strong><small>{isHadith ? 'From the same source. It includes the chain of narrators, so it is longer.' : 'The Arabic text of the verse.'}</small></span><input type="checkbox" aria-label="Show the Arabic" checked={showArabic} onChange={event => setShowArabic(event.target.checked)} /><span className="switch-track" /></label>
     </section>
     <section className="surface poster-preview">
       <div className={`poster-canvas size-${size}`}>{poster ? <canvas ref={canvasRef} aria-label={`${poster.reference} poster`} /> : <div className="empty-state">{isHadith ? <><ScrollText size={28} /><p>Enter a hadith number or tap Find a short hadith.</p></> : <><LoaderCircle size={28} className="spin" /><p>Loading the verse…</p></>}</div>}</div>
