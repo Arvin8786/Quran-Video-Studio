@@ -1,4 +1,4 @@
-name: Check Quran Video Studio
+name: Check Quran Studio
 on:
   pull_request:
   push:
@@ -33,6 +33,12 @@ jobs:
       - run: npm run test:pages
         env:
           CHROME_BIN: google-chrome
+      - name: Verse and hadith posters at phone size
+        continue-on-error: true
+        timeout-minutes: 8
+        run: node tests/poster-shots.mjs dist
+        env:
+          CHROME_BIN: google-chrome
       - name: Build the version on main, to time it the same way
         continue-on-error: true
         run: |
@@ -65,6 +71,7 @@ jobs:
             /tmp/phone-*.png
             /tmp/phone-*.jpg
             /tmp/phone-long-verse.mp4
+            /tmp/poster-*.jpg
           if-no-files-found: ignore
   screenshots:
     # Prints each phone screenshot as annotations, one job per picture, so they can be read without the artifact.
@@ -73,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        image: [phone-1-choose, phone-2-style, phone-3-export, phone-4-finished, phone-5-frame, webkit-new, webkit-live]
+        image: [phone-1-choose, phone-4-finished, poster-0-menu, poster-1-verse, poster-2-verse-image, poster-3-verse-story, poster-4-hadith, poster-5-hadith-image, poster-6-hadith-muslim]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
