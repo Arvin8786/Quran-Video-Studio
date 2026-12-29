@@ -21,6 +21,7 @@ test('Every curated scene has a working backup from another library',async()=>{
 test('Search uses only libraries with a key, mixes results and survives one library failing',async()=>{
  const {searchBackgrounds,saveSearchKey,backgroundSources}=await backgrounds;
  global.localStorage=storage();
+ global.fetch=async url=>{if(url.startsWith('https://images-api.nasa.gov/'))return Response.json({collection:{items:[]}});throw new Error('Unexpected '+url);};
  assert.deepEqual((await searchBackgrounds('sea')).missingKeys,['pexels','pixabay','coverr']);
  saveSearchKey('pexels','pk');saveSearchKey('pixabay','xk');saveSearchKey('coverr','ck');
  const calls=[];
@@ -28,10 +29,13 @@ test('Search uses only libraries with a key, mixes results and survives one libr
   if(url.startsWith('https://api.pexels.com/'))return Response.json({videos:[{id:1,image:'https://images.pexels.com/1.jpg',user:{name:'A'},video_files:[{file_type:'video/mp4',width:1280,link:'https://videos.pexels.com/1-720.mp4'},{file_type:'video/mp4',width:1920,link:'https://videos.pexels.com/1-1080.mp4'}]}]});
   if(url.startsWith('https://pixabay.com/api/videos/'))return Response.json({hits:[{id:2,tags:'sea, waves',videos:{large:{url:'https://cdn.pixabay.com/2-large.mp4',thumbnail:'https://cdn.pixabay.com/2.jpg'},medium:{url:'https://cdn.pixabay.com/2-medium.mp4'}}}]});
   if(url.startsWith('https://api.coverr.co/'))return new Response('{}',{status:429});
+  if(url.startsWith('https://images-api.nasa.gov/search?q=sea%20waves&media_type=video'))return Response.json({collection:{items:[{data:[{nasa_id:'ocean waves 1',title:'Ocean from orbit'}],links:[{href:'https://images-assets.nasa.gov/video/x/thumb.jpg',render:'image'}]}]}});
   throw new Error('Unexpected '+url);};
  const {results,errors,missingKeys}=await searchBackgrounds('sea waves');
  assert.deepEqual(missingKeys,[]);
- assert.deepEqual(results.map(item=>item.provider),['Pexels','Pixabay']);
+ assert.deepEqual(results.map(item=>item.provider),['Pexels','Pixabay','NASA']);
+ // NASA needs no key: its clips come with smaller sizes as backups.
+ assert.deepEqual(results[2].sources,['https://images-assets.nasa.gov/video/ocean%20waves%201/ocean%20waves%201~medium.mp4','https://images-assets.nasa.gov/video/ocean%20waves%201/ocean%20waves%201~small.mp4','https://images-assets.nasa.gov/video/ocean%20waves%201/ocean%20waves%201~orig.mp4']);
  assert.equal(results[0].sources[0],'https://videos.pexels.com/1-1080.mp4');
  assert.deepEqual(backgroundSources('https://videos.pexels.com/1-1080.mp4'),['https://videos.pexels.com/1-1080.mp4','https://videos.pexels.com/1-720.mp4']);
  assert.match(errors[0],/Coverr search limit/);
