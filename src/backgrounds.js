@@ -1,7 +1,8 @@
 // Background scenery: curated clips from free stock libraries, plus search through each library's own API.
 // Every clip lists several sources. If one will not load, the studio quietly tries the next one.
 // Licences: Pexels (pexels.com/license), Mixkit Stock Video Free License (mixkit.co/license), Pixabay Content
-// License and Coverr's licence all allow use in videos without payment. Coverr's free API asks for a credit link.
+// License allow use in videos without payment.
+// NASA's image and video library and Wikimedia Commons need no key; its media is generally not under copyright (nasa.gov/nasa-brand-center/images-and-media).
 
 const PEXELS_PRESETS = [
   // Sea & Ocean
@@ -176,7 +177,7 @@ const PEXELS_PRESETS = [
 ];
 
 const mixkitUrl = (id, size) => `https://assets.mixkit.co/videos/${id}/${id}-${size}.mp4`;
-const mixkit = (category, id, number, title) => ({ id, category, title, provider: 'Mixkit', thumb: `https://assets.mixkit.co/videos/${number}/${number}-thumb-360-0.jpg`, videoUrl: mixkitUrl(number, 720), sources: [mixkitUrl(number, 720), mixkitUrl(number, 360)] });
+const mixkit = (category, id, number, title, frame = 0) => ({ id, category, title, provider: 'Mixkit', thumb: `https://assets.mixkit.co/videos/${number}/${number}-thumb-360-${frame}.jpg`, videoUrl: mixkitUrl(number, 720), sources: [mixkitUrl(number, 720), mixkitUrl(number, 360)] });
 const MIXKIT_PRESETS = [
   mixkit('sea', 'mk-ocean-aerial', 48525, 'Aerial Wave on the Shore'),
   mixkit('sea', 'mk-ocean-red-sunset', 15169, 'Red Sunset Over the Ocean'),
@@ -197,7 +198,48 @@ const MIXKIT_PRESETS = [
   mixkit('meadow', 'mk-meadow-countryside', 4075, 'Countryside Meadow'),
   mixkit('meadow', 'mk-meadow-sunflowers', 4881, 'Field of Sunflowers'),
   mixkit('sky', 'mk-sky-clouds', 26108, 'Clouds Across a Blue Sky'),
-  mixkit('sky', 'mk-sky-stars', 1610, 'Stars in Deep Space')
+  mixkit('sky', 'mk-sky-stars', 1610, 'Stars in Deep Space'),
+  // More scenery, added 29 Dec 2026 from Mixkit's nature, sky, mountain, desert and snow collections.
+  mixkit('sea', 'mk-sea-rocky-coast', 51502, 'Rocky Coast From Above'),
+  mixkit('sea', 'mk-sea-sunset', 4119, 'Sunset Seen From the Sea'),
+  mixkit('sea', 'mk-sea-little-bay', 1954, 'Waves in a Little Bay'),
+  mixkit('sea', 'mk-sea-turquoise-bay', 5008, 'Turquoise Bay From Above'),
+  mixkit('forest', 'mk-forest-mist-aerial', 28342, 'Misty Forest From Above'),
+  mixkit('forest', 'mk-forest-mist-sunrise', 28339, 'Misty Forest at Sunrise'),
+  mixkit('mountain', 'mk-mountain-alps', 4132, 'Alpine Mountains'),
+  mixkit('mountain', 'mk-mountain-rocky', 51689, 'Over a Rocky Mountain'),
+  mixkit('mountain', 'mk-mountain-forest', 51791, 'Forest Below the Mountains'),
+  mixkit('mountain', 'mk-mountain-canyon', 41401, 'Green Canyon From Above'),
+  mixkit('mountain', 'mk-mountain-clouds', 4695, 'Clouds Over the Mountains'),
+  mixkit('mountain', 'mk-mountain-range', 4366, 'A Quiet Mountain Range'),
+  mixkit('mountain', 'mk-mountain-trees', 41545, 'Over Tree-Covered Mountains'),
+  mixkit('mountain', 'mk-mountain-panorama', 5360, 'Green Panorama From Above'),
+  mixkit('meadow', 'mk-meadow-pink-flowers', 1186, 'Small Pink Flowers'),
+  mixkit('meadow', 'mk-meadow-white-flowers', 1187, 'White Flowers in the Breeze'),
+  mixkit('meadow', 'mk-meadow-yellow-tree', 1173, 'Tree With Yellow Flowers'),
+  mixkit('meadow', 'mk-meadow-savanna-lake', 5030, 'Lake in the Savanna'),
+  mixkit('sky', 'mk-sky-blue-clouds', 2408, 'Clouds and Blue Sky'),
+  mixkit('sky', 'mk-sky-milky-way', 4148, 'Milky Way at Night'),
+  mixkit('sky', 'mk-sky-seabird', 1926, 'Seabird Over the Water'),
+  mixkit('desert', 'mk-desert-dunes', 4149, 'Sahara Dunes'),
+  mixkit('desert', 'mk-desert-caravan', 7320, 'Camel Caravan Crossing'),
+  mixkit('desert', 'mk-desert-cloudy', 47724, 'Cloudy Desert Day', 2),
+  mixkit('desert', 'mk-desert-arid', 52009, 'Over an Arid Land'),
+  mixkit('desert', 'mk-desert-night', 46061, 'Night Sky in the Desert', 2),
+  mixkit('desert', 'mk-desert-starry', 46119, 'Starry Desert Night'),
+  mixkit('desert', 'mk-desert-plateau', 2092, 'Sunny Desert Plateau'),
+  mixkit('desert', 'mk-desert-timelapse', 4048, 'Desert Time-Lapse'),
+  mixkit('desert', 'mk-desert-flat', 51793, 'Wide Desert From Above'),
+  mixkit('snow', 'mk-snow-sunset', 28844, 'Sunset on a Snowy Mountain'),
+  mixkit('snow', 'mk-snow-pines', 3352, 'Snow Falling in the Pines'),
+  mixkit('snow', 'mk-snow-hills', 3371, 'Snowy Hills and Clouds'),
+  mixkit('snow', 'mk-snow-foggy-forest', 35040, 'Snow in a Foggy Forest'),
+  mixkit('snow', 'mk-snow-slow', 25106, 'Slow Snow in the Forest'),
+  mixkit('snow', 'mk-snow-mist', 3308, 'Mist at a Snowy Mountain'),
+  mixkit('snow', 'mk-snow-peaks', 3370, 'Snowy Peaks and Pines'),
+  mixkit('snow', 'mk-snow-moon', 3350, 'Moon Over a Snowy Forest'),
+  mixkit('snow', 'mk-snow-fog-peaks', 4396, 'Fog on Snowy Peaks'),
+  mixkit('snow', 'mk-snow-matterhorn', 4281, 'Matterhorn Landscape'),
 ];
 
 // Pexels clips fall back to a Mixkit clip of the same kind, and Mixkit clips to Pexels, so a busy or changed
@@ -205,7 +247,7 @@ const MIXKIT_PRESETS = [
 const firstOf = (list, category) => list.find(item => item.category === category);
 export const PRESET_VIDEOS = [
   ...PEXELS_PRESETS.map(item => ({ ...item, provider: 'Pexels', sources: [item.videoUrl, firstOf(MIXKIT_PRESETS, item.category === 'mountain' ? 'sky' : item.category)?.videoUrl].filter(Boolean) })),
-  ...MIXKIT_PRESETS.map(item => ({ ...item, sources: [...item.sources, firstOf(PEXELS_PRESETS, item.category === 'sky' || item.category === 'meadow' ? 'mountain' : item.category)?.videoUrl].filter(Boolean) })),
+  ...MIXKIT_PRESETS.map(item => ({ ...item, sources: [...item.sources, firstOf(PEXELS_PRESETS, ['sky', 'meadow', 'desert', 'snow'].includes(item.category) ? 'mountain' : item.category)?.videoUrl].filter(Boolean) })),
 ];
 export const SCENE_CATEGORIES = [...new Set(PRESET_VIDEOS.map(item => item.category))];
 
@@ -219,10 +261,26 @@ export const sceneCategory = url => PRESET_VIDEOS.find(item => item.videoUrl ===
 
 // ---- Search ----
 export const SEARCH_PROVIDERS = [
-  { id: 'pexels', name: 'Pexels', keyUrl: 'https://www.pexels.com/api/new/', note: 'Free key, 200 searches an hour.' },
+  { id: 'pexels', name: 'Pexels', keyUrl: 'https://www.pexels.com/api/new/', note: 'Pexels has paused new keys. A key you already have still works.' },
   { id: 'pixabay', name: 'Pixabay', keyUrl: 'https://pixabay.com/api/docs/', note: 'Free key after you sign in, 100 searches a minute.' },
-  { id: 'coverr', name: 'Coverr', keyUrl: 'https://coverr.co/developers', note: 'Free key, 50 searches an hour. Free keys ask for a “Videos by Coverr” credit.' },
 ];
+// Libraries that need no key: they always join a search.
+export const FREE_SEARCH_PROVIDERS = [
+  { id: 'nasa', name: 'NASA', note: 'No key needed. Space and Earth footage from NASA\u2019s public library.' },
+  { id: 'commons', name: 'Wikimedia Commons', note: 'No key needed. Only public-domain and CC0 clips, which need no credit. WebM files, so only browsers that play WebM search it.', needsWebm: true },
+];
+/** Whether this browser can play the WebM files Wikimedia Commons serves (iPhones before iOS 17.4 cannot). */
+export function playsWebm() {
+  try { return typeof document !== 'undefined' && document.createElement('video').canPlayType('video/webm; codecs="vp9"') !== ''; } catch { return false; }
+}
+// Commons keeps smaller copies of each video next to the original; try 720p, then 480p, then the original.
+const commonsCopies = url => {
+  const match = /^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(.+\/([^/]+))$/.exec(url);
+  if (!match) return [url];
+  const [, root, path, name] = match;
+  return [`${root}/transcoded/${path}/${name}.720p.vp9.webm`, `${root}/transcoded/${path}/${name}.480p.vp9.webm`, `${root}/transcoded/${path}/${name}.720p.webm`, url];
+};
+const FREE_LICENCE = /^(public domain|pd|cc0|cc-zero)/i;
 const build = import.meta.env || {};
 const KEY_PREFIX = 'proease_search_key_';
 export function searchKey(provider) {
@@ -256,19 +314,35 @@ const SEARCHERS = {
       return sources.length && { id: `pixabay-${hit.id}`, provider: 'Pixabay', title: hit.tags ? hit.tags.split(',')[0] : `Pixabay ${hit.id}`, thumb, sources };
     }).filter(Boolean);
   },
-  async coverr(query, key) {
-    const data = await getJson(`https://api.coverr.co/videos?query=${encodeURIComponent(query)}&page_size=15&urls=true&api_key=${encodeURIComponent(key)}`, {}, 'Coverr');
-    return (data.hits || []).map(hit => {
-      const sources = [hit.urls?.mp4, hit.urls?.mp4_preview].filter(Boolean);
-      return sources.length && { id: `coverr-${hit.id}`, provider: 'Coverr', title: hit.title || 'Coverr clip', thumb: hit.thumbnail || hit.poster || '', sources };
+  // Wikimedia Commons: searched for video files, keeping only public-domain and CC0 clips.
+  async commons(query) {
+    const params = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6', gsrsearch: `filetype:video ${query}`, gsrlimit: '40', prop: 'imageinfo', iiprop: 'url|mime|extmetadata', iiurlwidth: '480', iiextmetadatafilter: 'LicenseShortName|ObjectName' });
+    const data = await getJson(`https://commons.wikimedia.org/w/api.php?${params}`, {}, 'Wikimedia Commons');
+    return Object.values(data.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0)).map(page => {
+      const info = page.imageinfo?.[0], licence = info?.extmetadata?.LicenseShortName?.value || '';
+      if (!info?.url || !/video\/webm/.test(info.mime || '') || !FREE_LICENCE.test(licence.trim())) return null;
+      const title = info.extmetadata?.ObjectName?.value || String(page.title || '').replace(/^File:/, '').replace(/\.[^.]+$/, '');
+      return { id: `commons-${page.pageid}`, provider: 'Wikimedia Commons', title, thumb: info.thumburl || '', sources: commonsCopies(info.url) };
+    }).filter(Boolean).slice(0, 15);
+  },
+  // NASA's media is generally free to use; it must not suggest NASA endorses the video.
+  async nasa(query) {
+    const data = await getJson(`https://images-api.nasa.gov/search?q=${encodeURIComponent(query)}&media_type=video`, {}, 'NASA');
+    return (data.collection?.items || []).slice(0, 15).map(item => {
+      const info = item.data?.[0], id = info?.nasa_id;
+      if (!id) return null;
+      const base = `https://images-assets.nasa.gov/video/${encodeURIComponent(id)}/${encodeURIComponent(id)}`;
+      const thumb = (item.links || []).find(link => link.render === 'image' || /\.(jpe?g|png)$/i.test(link.href || ''))?.href || '';
+      return { id: `nasa-${id}`, provider: 'NASA', title: info.title || 'NASA clip', thumb, sources: [`${base}~medium.mp4`, `${base}~small.mp4`, `${base}~orig.mp4`] };
     }).filter(Boolean);
   },
 };
 /** Searches every library that has a key. One library failing still returns the others' results. */
-export async function searchBackgrounds(query, { portrait = false, providers = SEARCH_PROVIDERS.map(item => item.id) } = {}) {
-  const active = providers.filter(id => searchKey(id)), missingKeys = providers.filter(id => !searchKey(id));
+export async function searchBackgrounds(query, { portrait = false, webm = playsWebm(), providers = [...SEARCH_PROVIDERS, ...FREE_SEARCH_PROVIDERS.filter(item => webm || !item.needsWebm)].map(item => item.id) } = {}) {
+  const free = new Set(FREE_SEARCH_PROVIDERS.map(item => item.id));
+  const active = providers.filter(id => free.has(id) || searchKey(id)), missingKeys = providers.filter(id => !free.has(id) && !searchKey(id));
   if (!active.length) return { results: [], errors: [], missingKeys };
-  const settled = await Promise.allSettled(active.map(id => SEARCHERS[id](query, searchKey(id), portrait)));
+  const settled = await Promise.allSettled(active.map(id => SEARCHERS[id](query, free.has(id) ? '' : searchKey(id), portrait)));
   const results = [], errors = [];
   settled.forEach((outcome, index) => { if (outcome.status === 'fulfilled') results.push(...outcome.value); else errors.push(outcome.reason?.message || `${active[index]} search failed.`); });
   // Interleave libraries so the first row shows a mix.

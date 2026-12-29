@@ -73,7 +73,7 @@ try{
  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
  await send('Emulation.setUserAgentOverride',{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'});
  // A stand-in for the phone's share menu, present from the start as on a real phone, so the button reads "Share video".
- if(walkSteps)await send('Page.addScriptToEvaluateOnNewDocument',{source:"window.__shared=null;window.__copied='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text;}}});Object.defineProperty(navigator,'canShare',{configurable:true,value:data=>!!data?.files?.length});Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__shared={files:data.files.map(file=>[file.name,file.type,file.size]),text:data.text||''};}});"});
+ if(walkSteps)await send('Page.addScriptToEvaluateOnNewDocument',{source:"window.__shared=null;window.__copied='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new DOMException('Document is not focused.','NotAllowedError');}}});document.execCommand=command=>{if(command!=='copy')return false;const box=document.activeElement;window.__copied=box&&'value' in box?box.value:String(getSelection());return true;};Object.defineProperty(navigator,'canShare',{configurable:true,value:data=>!!data?.files?.length});Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__copiedBeforeShare=window.__copied;window.__shared={files:data.files.map(file=>[file.name,file.type,file.size]),text:data.text||''};}});"});
  await send('Page.navigate',{url:origin+prefix});
  await until(()=>contains('Ready: THE REALITY OF DEATH'),'The studio did not load',40000);
  await send('Emulation.setCPUThrottlingRate',{rate:CPU_SLOWDOWN});
@@ -116,8 +116,9 @@ try{
   await until(()=>evaluate('!!window.__shared'),'Share did not hand the video to the share menu');
   const shared=await evaluate('window.__shared');assert.equal(shared.files.length,1);assert.equal(shared.files[0][1],'video/mp4');assert.ok(shared.files[0][2]>10000);
   // The same tap copies the title and description, ready to paste in TikTok or Instagram, and the card shows them.
+  // iPhone Safari refuses the modern clipboard here, so the stand-in refuses it too: the copy must happen inside the tap.
   const copied=await evaluate('window.__copied');const title=await evaluate("document.querySelector('.caption-preview strong').textContent");
-  assert.ok(title&&copied.startsWith(title),'Share did not copy the caption with the title');assert.ok(copied.length>title.length+40,'Share did not copy the description');
+  assert.ok(title&&copied.startsWith(title),'Share did not copy the caption with the title');assert.equal(await evaluate('window.__copiedBeforeShare'),copied,'The caption must be copied before the share menu opens, inside the tap');assert.ok(copied.length>title.length+40,'Share did not copy the description');
   await until(()=>contains('Caption copied'),'Share did not say the caption was copied');
   assert.equal(await visible('.post-to-app'),true,'The TikTok and Instagram help is not shown');
   await evaluate("document.querySelector('.result-card').scrollIntoView({block:'start'})");await delay(400);await shot('4-finished');

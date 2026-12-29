@@ -21,20 +21,33 @@ test('Every curated scene has a working backup from another library',async()=>{
 test('Search uses only libraries with a key, mixes results and survives one library failing',async()=>{
  const {searchBackgrounds,saveSearchKey,backgroundSources}=await backgrounds;
  global.localStorage=storage();
- assert.deepEqual((await searchBackgrounds('sea')).missingKeys,['pexels','pixabay','coverr']);
- saveSearchKey('pexels','pk');saveSearchKey('pixabay','xk');saveSearchKey('coverr','ck');
+ global.fetch=async url=>{if(url.startsWith('https://images-api.nasa.gov/'))return Response.json({collection:{items:[]}});throw new Error('Unexpected '+url);};
+ assert.deepEqual((await searchBackgrounds('sea')).missingKeys,['pexels','pixabay']);
+ saveSearchKey('pexels','pk');saveSearchKey('pixabay','xk');
  const calls=[];
  global.fetch=async(url,init={})=>{calls.push({url,init});
   if(url.startsWith('https://api.pexels.com/'))return Response.json({videos:[{id:1,image:'https://images.pexels.com/1.jpg',user:{name:'A'},video_files:[{file_type:'video/mp4',width:1280,link:'https://videos.pexels.com/1-720.mp4'},{file_type:'video/mp4',width:1920,link:'https://videos.pexels.com/1-1080.mp4'}]}]});
   if(url.startsWith('https://pixabay.com/api/videos/'))return Response.json({hits:[{id:2,tags:'sea, waves',videos:{large:{url:'https://cdn.pixabay.com/2-large.mp4',thumbnail:'https://cdn.pixabay.com/2.jpg'},medium:{url:'https://cdn.pixabay.com/2-medium.mp4'}}}]});
-  if(url.startsWith('https://api.coverr.co/'))return new Response('{}',{status:429});
+  if(url.startsWith('https://commons.wikimedia.org/w/api.php'))return Response.json({query:{pages:{
+   '7':{pageid:7,index:2,title:'File:Waves.webm',imageinfo:[{url:'https://upload.wikimedia.org/wikipedia/commons/a/ab/Waves.webm',thumburl:'https://upload.wikimedia.org/w.jpg',mime:'video/webm',extmetadata:{LicenseShortName:{value:'CC BY-SA 4.0'}}}]},
+   '8':{pageid:8,index:1,title:'File:Sea.webm',imageinfo:[{url:'https://upload.wikimedia.org/wikipedia/commons/c/cd/Sea.webm',thumburl:'https://upload.wikimedia.org/s.jpg',mime:'video/webm',extmetadata:{LicenseShortName:{value:'Public domain'},ObjectName:{value:'Calm sea'}}}]},
+   '9':{pageid:9,index:3,title:'File:Old.ogv',imageinfo:[{url:'https://upload.wikimedia.org/wikipedia/commons/e/ef/Old.ogv',mime:'video/ogg',extmetadata:{LicenseShortName:{value:'CC0'}}}]}}}});
+  if(url.startsWith('https://images-api.nasa.gov/search?q=sea%20waves&media_type=video'))return Response.json({collection:{items:[{data:[{nasa_id:'ocean waves 1',title:'Ocean from orbit'}],links:[{href:'https://images-assets.nasa.gov/video/x/thumb.jpg',render:'image'}]}]}});
   throw new Error('Unexpected '+url);};
- const {results,errors,missingKeys}=await searchBackgrounds('sea waves');
+ const {results,errors,missingKeys}=await searchBackgrounds('sea waves',{webm:true});
  assert.deepEqual(missingKeys,[]);
- assert.deepEqual(results.map(item=>item.provider),['Pexels','Pixabay']);
+ assert.deepEqual(results.map(item=>item.provider),['Pexels','Pixabay','NASA','Wikimedia Commons']);
+ // Commons: only the public-domain WebM clip, with its smaller copies tried first.
+ assert.equal(results[3].title,'Calm sea');
+ assert.deepEqual(results[3].sources.slice(0,2),['https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cd/Sea.webm/Sea.webm.720p.vp9.webm','https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cd/Sea.webm/Sea.webm.480p.vp9.webm']);
+ assert.equal(results[3].sources.at(-1),'https://upload.wikimedia.org/wikipedia/commons/c/cd/Sea.webm');
+ // A browser that cannot play WebM does not search Commons at all.
+ calls.length=0;await searchBackgrounds('sea waves',{webm:false});assert.ok(!calls.some(call=>call.url.includes('wikimedia')));
+ // NASA needs no key: its clips come with smaller sizes as backups.
+ assert.deepEqual(results[2].sources,['https://images-assets.nasa.gov/video/ocean%20waves%201/ocean%20waves%201~medium.mp4','https://images-assets.nasa.gov/video/ocean%20waves%201/ocean%20waves%201~small.mp4','https://images-assets.nasa.gov/video/ocean%20waves%201/ocean%20waves%201~orig.mp4']);
  assert.equal(results[0].sources[0],'https://videos.pexels.com/1-1080.mp4');
  assert.deepEqual(backgroundSources('https://videos.pexels.com/1-1080.mp4'),['https://videos.pexels.com/1-1080.mp4','https://videos.pexels.com/1-720.mp4']);
- assert.match(errors[0],/Coverr search limit/);
+ assert.deepEqual(errors,[]);
  assert.equal(calls.find(call=>call.url.startsWith('https://api.pexels.com/')).init.headers.Authorization,'pk');
  assert.ok(calls.find(call=>call.url.startsWith('https://pixabay.com/')).url.includes('key=xk'));
 });
@@ -103,4 +116,31 @@ test('length estimate before the recitation loads is close to the real length',a
  assert.ok(guess>45&&guess<75,`Ayat al-Kursi guessed at ${guess} s, real is about 60 s`);
  assert.equal(recitationSeconds(kursi,{a:61.2}),61.2,'loaded audio gives the real length');
  assert.equal(recitationSeconds(kursi,{a:60},2),30,'playback speed shortens it');
+});
+
+test('Only free libraries: no Coverr, Pexels says it has paused new keys, and the search screen credits each library',async()=>{
+ const {SEARCH_PROVIDERS,FREE_SEARCH_PROVIDERS}=await backgrounds;
+ assert.deepEqual(SEARCH_PROVIDERS.map(item=>item.id),['pexels','pixabay']);
+ assert.deepEqual(FREE_SEARCH_PROVIDERS.map(item=>item.id),['nasa','commons']);
+ assert.match(SEARCH_PROVIDERS.find(item=>item.id==='pexels').note,/paused new keys/);
+ const view=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../src/StudioView.jsx'),'utf8');
+ assert.doesNotMatch(view,/coverr/i);assert.match(view,/commons\.wikimedia\.org/);assert.match(view,/images\.nasa\.gov/);
+ assert.match(view,/\{provider\.note\}/);
+});
+
+test('The Quran Studio logo is the app icon and the logo inside the app',()=>{
+ const fs=require('node:fs'),path=require('node:path'),root=path.resolve(__dirname,'..');
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),manifest=JSON.parse(fs.readFileSync(path.join(root,'public/manifest.webmanifest'),'utf8'));
+ assert.match(html,/rel="apple-touch-icon"[^>]*brand\/apple-touch-icon\.png/);assert.match(html,/rel="manifest"/);
+ for(const icon of manifest.icons)assert.ok(fs.existsSync(path.join(root,'public',icon.src)),icon.src);
+ const view=fs.readFileSync(path.join(root,'src/StudioView.jsx'),'utf8');
+ for(const cls of ['brand-logo','topbar-logo','footer-logo','help-logo'])assert.match(view,new RegExp(cls));
+});
+
+test('Quran Studio links to the ProEase Labs homepage and its WhatsApp',async()=>{
+ const {PROEASE_LABS_HOME,PROEASE_LABS_WHATSAPP}=await import('../src/proease-links.js');
+ assert.equal(PROEASE_LABS_HOME,'https://proease-labs.onrender.com/');
+ assert.match(PROEASE_LABS_WHATSAPP,/^https:\/\/wa\.me\/601154443154\?text=/);
+ const view=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../src/StudioView.jsx'),'utf8');
+ assert.match(view,/Visit ProEase Labs/);assert.match(view,/Click here to view the ProEase Labs homepage/);assert.match(view,/WhatsApp ProEase Labs/);
 });

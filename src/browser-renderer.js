@@ -5,7 +5,7 @@ export function recorderMime(MediaRecorderClass=globalThis.MediaRecorder){
 import {birdCalls,playBirdNote} from './nature-sounds.js';
 export const NATURE_SOUND_OPTIONS=[['auto','Match the scene'],['ocean','Ocean waves'],['rain','Gentle rain'],['stream','Flowing stream'],['birds','Birdsong'],['wind','Soft wind'],['drone','Calm tone'],['silent','No sound']];
 export const NATURE_LENGTH_OPTIONS=[[15,'15 seconds'],[60,'1 minute'],[300,'5 minutes'],[600,'10 minutes'],[1800,'30 minutes'],[3600,'1 hour']];
-const SCENE_SOUNDS={sea:'ocean',river:'stream',rain:'rain',forest:'birds',mountain:'wind',meadow:'birds',sky:'wind'};
+const SCENE_SOUNDS={sea:'ocean',river:'stream',rain:'rain',forest:'birds',mountain:'wind',meadow:'birds',sky:'wind',desert:'wind',snow:'wind'};
 /** Picks the soundtrack for a nature video; "auto" follows the scenery category. */
 export const resolveNatureSound=(sound,category)=>sound&&sound!=='auto'?sound:(SCENE_SOUNDS[category]||'ocean');
 export const formatClock=seconds=>{const total=Math.max(0,Math.round(seconds)),h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=String(total%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${s}`:`${m}:${s}`;};

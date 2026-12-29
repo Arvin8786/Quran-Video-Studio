@@ -716,3 +716,22 @@ select option { background: var(--surface-2); color: var(--ink) }
 .caption-preview details p{margin:6px 0 0;white-space:pre-line;font-size:.85rem;color:var(--muted);max-height:220px;overflow:auto}
 .post-to-app{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--gold-soft);border:1px solid var(--gold-line)}
 .post-to-app .app-share-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* Quran Studio logo: the book symbol in the menu, top bar and footer, the full logo in Getting started. */
+.brand-logo { object-fit: cover; padding: 0; background: #0b1430 }
+.footer-logo { width: 16px; height: 16px; border-radius: 4px; object-fit: cover }
+.topbar-logo { display: none; width: 30px; height: 30px; border-radius: 8px; object-fit: cover; box-shadow: 0 0 0 1px var(--gold-line) }
+.help-logo { display: block; width: min(220px, 60%); margin: 0 auto 16px; border-radius: 18px; box-shadow: 0 10px 30px -12px #000a }
+@media (max-width: 900px) { .topbar-logo { display: block } }
+
+/* Links to ProEase Labs: its homepage and its WhatsApp. */
+.proease-links { display: grid; gap: 8px; width: 100% }
+.proease-visit { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--gold-line); background: var(--gold-soft); color: var(--ink); text-decoration: none }
+.proease-visit img { width: 28px; height: 28px; border-radius: 8px; flex: none }
+.proease-visit span { display: grid; gap: 2px; flex: 1; min-width: 0 }
+.proease-visit strong { font-size: 13px }
+.proease-visit small { font-size: 11px; color: var(--muted); line-height: 1.35 }
+.proease-whatsapp { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: #1f9d55; color: #fff; font-weight: 650; font-size: 13px; text-decoration: none }
+.studio-footer { flex-wrap: wrap }
+.studio-footer .proease-links { grid-template-columns: 1fr auto; align-items: stretch; margin-top: 8px }
+@media (max-width: 900px) { .studio-footer .proease-links { grid-template-columns: 1fr } }

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import StudioView from './StudioView.jsx';
 import {DIRECT_POSTING,apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfig,saveServiceConfig,writeSessionVault} from './service.js';
 import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
-import {copyText} from './clipboard.js';
+import {copyText,copyTextNow} from './clipboard.js';
 import {DEFAULT_LESSON,TRANSLATION_NAME,lessonQuote,lessonReference,lessonVerses} from './quran-lessons.js';
 import {appLink,shareCaption,fullCaption,SHARE_APPS} from './share-links.js';
 import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,usableExportSize,formatClock,isLongScene,estimateExportBytes,qualityLabel,exportCapacity,longestExport} from './browser-renderer.js';
@@ -1208,7 +1208,7 @@ export default function App() {
     try {
       const {results, errors, missingKeys} = await searchBackgrounds(searchQuery, {portrait: aspectRatio === '9:16'});
       setSearchResults(results);
-      if (missingKeys.length === SEARCH_PROVIDERS.length) setShareStatus('Add a free key for Pexels, Pixabay or Coverr to search.');
+      if (missingKeys.length === SEARCH_PROVIDERS.length) setShareStatus('Searched the free libraries. Add a free Pixabay key for many more clips.');
       else if (!results.length) setShareStatus(errors.length ? errors.join(' ') : 'No scenes found. Try other words.');
       else if (errors.length) setShareStatus(errors.join(' '));
     } finally { setSearching(false); }
@@ -2488,10 +2488,10 @@ export default function App() {
       setShareStatus('This browser cannot share video files, so the video was saved to your downloads instead.'); return;
     }
     // The caption is copied in the same tap, before the share menu opens, so it is ready to paste in TikTok, Instagram or WhatsApp.
-    const copying = copyText(fullCaption(asset.metadata)).catch(() => false);
+    const copying = copyTextNow(fullCaption(asset.metadata));
+    copying.then(copied => setShareStatus(copied ? 'Caption copied. Paste it when you post the video.' : 'The caption could not be copied. Tap Copy caption, then paste it when you post.'));
     try {
       await navigator.share({ files: [asset.file], title: asset.metadata.title });
-      setShareStatus(await copying ? 'Caption copied. Paste it when you post the video.' : '');
     } catch (error) {
       if (error.name === 'AbortError') return;
       setShareStatus(error.name === 'NotAllowedError' ? 'Your phone needs one more tap to share. Tap Share video again.' : 'The video could not be shared. Tap Save video, then upload it from your gallery.');

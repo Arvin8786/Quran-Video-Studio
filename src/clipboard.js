@@ -4,6 +4,18 @@ export async function copyText(text){
   try{if(globalThis.navigator?.clipboard?.writeText&&globalThis.isSecureContext!==false){await navigator.clipboard.writeText(text);return true;}}catch{}
   return legacyCopy(text);
 }
+/**
+ * Copies straight away, inside the tap that called it. iPhone Safari refuses the modern clipboard once the share
+ * menu has taken over the screen, and by then the older method is no longer inside the tap either, so the older
+ * method runs first, at once, and the modern one runs beside it.
+ */
+export function copyTextNow(text){
+  if(!text)return Promise.resolve(false);
+  const copied=legacyCopy(text);
+  let modern=Promise.resolve(false);
+  try{if(globalThis.navigator?.clipboard?.writeText&&globalThis.isSecureContext!==false)modern=navigator.clipboard.writeText(text).then(()=>true,()=>false);}catch{}
+  return modern.then(ok=>ok||copied);
+}
 function legacyCopy(text){
   if(typeof document==='undefined')return false;
   const el=document.createElement('textarea');

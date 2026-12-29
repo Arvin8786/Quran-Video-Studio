@@ -21,6 +21,9 @@ jobs:
       - name: Check curated scenes
         continue-on-error: true
         run: node scripts/check-backgrounds.mjs
+      - name: Check scene thumbnails and NASA's free video library
+        continue-on-error: true
+        run: node tests/scene-links.mjs
       - name: Check lesson recitations
         continue-on-error: true
         run: node scripts/check-recitations.mjs
