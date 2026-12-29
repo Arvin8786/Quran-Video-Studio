@@ -351,16 +351,6 @@ export default function StudioView(props) {
           setWorkspaceTab('hadith');
           setMobileMenuOpen(false);
         }}><ScrollText size={18} />Hadith poster</button>
-        {DIRECT_POSTING&&<>
-        <button onClick={() => {
-          setShowSocialModal(true);
-          setMobileMenuOpen(false);
-        }}><Link2 size={18} />Social Accounts{connected.length > 0 && <span className="nav-count">{connected.length}</span>}</button>
-        <button disabled={isBackendRendering || isPlaying} className={workspaceTab === 'history' ? 'selected' : ''} onClick={() => {
-          setWorkspaceTab('history');
-          setMobileMenuOpen(false);
-        }}><Globe size={18} />Publishing history</button>
-        </>}
       </nav>
       <button className="rail-help" onClick={() => setShowHelp(true)}><CircleHelp size={17} />Getting started<ArrowUpRight size={14} /></button><div className="rail-footer"><img className="mini-avatar" src={proeaseLabsMark} alt="" aria-hidden="true" /><span>Quran Studio<small>A proud product of ProEase Labs™</small></span></div><div className="proease-links"><a className="proease-visit" href={PROEASE_LABS_HOME} target="_blank" rel="noopener noreferrer"><img src={proeaseLabsMark} alt="" aria-hidden="true" /><span><strong>Visit ProEase Labs</strong><small>Click here to view the ProEase Labs homepage and discover more</small></span><ArrowUpRight size={14} /></a><a className="proease-whatsapp" href={PROEASE_LABS_WHATSAPP} target="_blank" rel="noopener noreferrer"><MessageCircle size={15} />WhatsApp ProEase Labs</a></div>
     </aside>
@@ -503,5 +493,4 @@ const PAGES = {
   studio: { crumb: 'Video studio', eyebrow: 'QURAN STUDIO', title: 'Create a video', text: 'Choose a passage, style it, then export and share. Three steps.' },
   poster: { crumb: 'Verse poster', eyebrow: 'VERSE POSTER', title: 'Make a verse poster', text: 'Pick a verse, choose a look, then share the picture.' },
   hadith: { crumb: 'Hadith poster', eyebrow: 'HADITH POSTER', title: 'Make a hadith poster', text: 'Authentic hadith from Sahih al-Bukhari and Sahih Muslim, with the reference.' },
-  history: { crumb: 'Publishing history', eyebrow: 'PUBLISHING HISTORY', title: 'Your uploads', text: 'Confirmed uploads from this device.' },
 };

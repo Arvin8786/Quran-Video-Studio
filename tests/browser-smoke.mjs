@@ -136,12 +136,10 @@ try {
   await click('Quran Lessons');await until(()=>textContains('Ready: THE REALITY OF DEATH'),'Lesson did not recover');
   failAudio=true;await evaluate("(()=>{const select=document.querySelector('[aria-label=\"Reciter\"]');select.value='ar.alafasy';select.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await until(()=>textContains('Ready: THE REALITY OF DEATH'),'Reciter did not change');await click('Preview Recitation');await until(()=>textContains('Could not load recitation audio'),'Failed audio left playback stuck');failAudio=false;
-  await click('Social Accounts');await click('Connect account');await click('Verify & connect');await until(()=>textContains('Enter a valid OAuth access token'),'Empty token accepted');assert.equal(fs.existsSync(path.join(dataDir,'social_sessions.json')),false);
-  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});await until(()=>evaluate("!document.querySelector('[role=dialog]')"),'Escape did not close dialog');
   await send('Emulation.setDeviceMetricsOverride',{width:1024,height:900,deviceScaleFactor:1,mobile:false});await delay(150);assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,'Tablet page overflows');await capture('studio-tablet.png');
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evaluate('window.scrollTo(0,0)');await delay(100);assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,'Mobile page overflows');await capture('studio-mobile.png');await capture('studio-mobile-full.png',true);
-  await click('Open navigation');await delay(300);await capture('studio-mobile-menu.png');await click('Publishing history');await until(()=>textContains('Your next story starts here.'),'Empty history did not load');await click('Create a video');
+  await click('Open navigation');await delay(300);await capture('studio-mobile-menu.png');assert.equal(await evaluate("/Social Accounts|Publishing history/.test(document.querySelector('.main-nav').innerText)"),false,'Social Accounts and Publishing history are out of the menu');await click('Video studio');
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
   await click('P.T.P Reflection');await click('Scenery');await click('Upload');
   async function upload(selector,name){const {root}=await send('DOM.getDocument');const {nodeId}=await send('DOM.querySelector',{nodeId:root.nodeId,selector});assert.ok(nodeId,selector);await send('DOM.setFileInputFiles',{nodeId,files:[path.join(temporary,name)]});}
@@ -175,8 +173,8 @@ try {
   failFacebook=false;await click('Publish video');await until(()=>evaluate("[...document.querySelectorAll('button')].some(button=>button.textContent==='Done')"),'Retry did not finish');await click('Done');
   assert.equal(publishRequests.filter(request=>request.provider==='youtube').length,1,'Retry duplicated successful YouTube upload');
   const facebook=publishRequests.filter(request=>request.provider==='facebook');assert.equal(facebook.length,2);assert.equal(facebook[0].key,facebook[1].key);
-  await click('Publishing history');await until(()=>evaluate("document.querySelectorAll('.history-row').length===2"),'Confirmed publishing history is incorrect');await click('Video studio');
-  await until(()=>evaluate("document.querySelector('canvas')?.getContext('2d').getImageData(1,1,1,1).data[3]===255"),'Preview did not recover after returning from history');
+  await click('Verse poster');await until(()=>evaluate("!!document.querySelector('.poster-studio')"),'The verse poster page did not open');await click('Video studio');
+  await until(()=>evaluate("document.querySelector('canvas')?.getContext('2d').getImageData(1,1,1,1).data[3]===255"),'Preview did not recover after returning from the poster page');
   uncertainUpload=true;await click('Export video');await until(()=>textContains('1080p MP4 Video ready'),'Second fixture export did not complete');await click('Publish video');
   await until(()=>textContains('The upload could not be confirmed'),'Network ambiguity not shown');await until(()=>evaluate("[...document.querySelectorAll('button')].some(button=>button.textContent==='Done')"),'Ambiguous upload did not finish');await click('Done');
   assert.equal(await evaluate("[...document.querySelectorAll('button')].find(button=>button.textContent==='Publish video').disabled"),true,'Unconfirmed uploads must not be blindly retried');
