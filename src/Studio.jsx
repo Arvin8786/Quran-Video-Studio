@@ -179,7 +179,7 @@ ${hashtags.join(' ')}`;
 • Riwayah: ${reciterMeta.riwayah}
 • Style: ${reciterMeta.style}
 • Audio Courtesy: EveryAyah Public Recitation Archive
-• Video Production: Quran Video Studio by ProEase Labs (${quality})`;
+• Video Production: Quran Studio by ProEase Labs (${quality})`;
 
     hashtags = [
       '#QuranReminder',
@@ -275,7 +275,7 @@ Listen to the complete recitation of Surah ${surah.englishName} recited with imm
 ${creditsFormatted}
 
 🎬 VIDEO PRODUCTION & TECHNICAL SPECS:
-• Studio: Quran Video Studio by ProEase Labs
+• Studio: Quran Studio by ProEase Labs
 • Video Quality: ${quality}
 • Audio: High-Fidelity Synchronized Audio
 • Visuals: Cinematic Royalty-Free Nature Background Loop (Pexels / Licensed)
