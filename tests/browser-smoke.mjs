@@ -134,6 +134,7 @@ try {
   failQuran=true;await click('Full Surahs');await until(()=>textContains('Failed to load Quran texts'),'Service failure did not show an error');
   failQuran=false;await click('Try again');await until(()=>textContains('Ready: Al-Faatiha'),'Retry did not recover the text service');
   await click('Quran Lessons');await until(()=>textContains('Ready: THE REALITY OF DEATH'),'Lesson did not recover');
+  await click('Voice');await until(()=>evaluate("!!document.querySelector('[aria-label=\"Reciter\"]')"),'The reciter moved off the Voice tab');
   failAudio=true;await evaluate("(()=>{const select=document.querySelector('[aria-label=\"Reciter\"]');select.value='ar.alafasy';select.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await until(()=>textContains('Ready: THE REALITY OF DEATH'),'Reciter did not change');await click('Preview Recitation');await until(()=>textContains('Could not load recitation audio'),'Failed audio left playback stuck');failAudio=false;
   await send('Emulation.setDeviceMetricsOverride',{width:1024,height:900,deviceScaleFactor:1,mobile:false});await delay(150);assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,'Tablet page overflows');await capture('studio-tablet.png');
