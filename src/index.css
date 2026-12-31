@@ -831,7 +831,9 @@ select option { background: var(--surface-2); color: var(--ink) }
 .members-summary div { padding: 14px; border-radius: 14px; background: #ffffff06; border: 1px solid var(--border) }
 .members-summary strong { display: block; font-size: 28px; font-weight: 800; color: var(--gold) }
 .members-summary small { font-size: 12px; color: var(--muted) }
-.members-tools { display: grid; gap: 10px }
+.members-tools { display: flex; flex-direction: column; align-items: stretch; gap: 10px }
+.members-tools .button { width: 100% }
+.voice-intro { margin: -4px 0 12px }
 .members-list { display: grid; gap: 8px }
 .member-row { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 12px; border-radius: 14px; border: 1px solid var(--border); background: #ffffff04 }
 .member-row > div { min-width: 0 }
