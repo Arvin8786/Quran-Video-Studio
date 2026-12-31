@@ -18,4 +18,17 @@ fs.writeFileSync(new URL('chapters.json',out),JSON.stringify(chapters));
 fs.writeFileSync(new URL('lesson-words.json',out),JSON.stringify(Object.fromEntries(QURAN_LESSONS.map(lesson=>[lesson.key,indexWords(translations[lesson.surahNumber-1].slice(lesson.startAyah-1,lesson.endAyah).join(' '))]))));
 fs.copyFileSync(path.join(root,'LICENSE.txt'),new URL('LICENSE.txt',out));
 fs.writeFileSync(new URL('ATTRIBUTION.md',out),'Quran JSON 3.1.2, Risan Bagja Pradana — https://github.com/risan/quran-json\nArabic text: The Noble Quran Encyclopedia — https://quranenc.com/\nEnglish translation: Umm Muhammad (Saheeh International) — https://tanzil.net/trans/en.sahih\nTransliteration: Tanzil — https://tanzil.net/trans/en.transliteration\n\nUpstream license is preserved in LICENSE.txt. Changes: English/transliteration datasets combined and split by Surah. Verse wording is unchanged.\n');
+// Malay and Tamil meanings, saved in data/translations/ by the "Fetch translations" workflow.
+const languages=['en'],credits=[];
+for(const language of ['ms','ta']){
+ const file=new URL(`../data/translations/${language}.json`,import.meta.url);
+ if(!fs.existsSync(file))continue;
+ const data=JSON.parse(fs.readFileSync(file,'utf8'));
+ if(data.surahs?.length!==114||data.surahs.some((verses,i)=>verses.length!==chapters[i].numberOfAyahs))throw new Error(`${language} meaning does not match the Quran text`);
+ fs.mkdirSync(new URL(`${language}/`,out),{recursive:true});
+ data.surahs.forEach((verses,i)=>fs.writeFileSync(new URL(`${language}/${i+1}.json`,out),JSON.stringify(verses)));
+ languages.push(language);credits.push(`${data.name}: ${data.translator}, from ${data.source}${data.version?` (version ${data.version})`:''}. ${data.terms}`);
+}
+fs.writeFileSync(new URL('meanings.json',out),JSON.stringify({languages}));
+if(credits.length)fs.appendFileSync(new URL('ATTRIBUTION.md',out),'\n'+credits.join('\n')+'\n');
 console.log(`Prepared ${chapters.length} Surahs and ${count} verses with upstream attribution.`);

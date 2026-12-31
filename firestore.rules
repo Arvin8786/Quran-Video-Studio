@@ -1,0 +1,35 @@
+rules_version = '2';
+// Quran Studio members. Paste into Firebase console → Firestore Database → Rules, after putting the owner's
+// Google account email in place of OWNER_EMAIL below. Each member can read, write and delete only their own
+// record; only the owner can list everyone. Records hold a name, the sign-in email and the news choice, nothing else.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email == 'OWNER_EMAIL'
+        && request.auth.token.email_verified == true;
+    }
+    function isSelf(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function validRecord() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['name', 'email', 'newsOptIn', 'newsOptInAt', 'app', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.email == request.auth.token.email.lower()
+        && data.newsOptIn is bool
+        && data.app == 'quran-studio'
+        && data.updatedAt == request.time;
+    }
+    match /users/{uid} {
+      allow get: if isSelf(uid) || isOwner();
+      allow list: if isOwner();
+      allow create: if isSelf(uid) && validRecord() && request.resource.data.createdAt == request.time;
+      allow update: if isSelf(uid) && validRecord() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isSelf(uid) || isOwner();
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

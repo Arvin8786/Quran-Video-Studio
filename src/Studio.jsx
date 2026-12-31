@@ -4,6 +4,7 @@ import {DIRECT_POSTING,apiFetch,apiOrigin,assetUrl,readSessionVault,serviceConfi
 import {PRESET_VIDEOS,backgroundSources,searchBackgrounds,searchKey,saveSearchKey,SEARCH_PROVIDERS} from './backgrounds.js';
 import {copyText,copyTextNow} from './clipboard.js';
 import {DEFAULT_LESSON,TRANSLATION_NAME,lessonQuote,lessonReference,lessonVerses} from './quran-lessons.js';
+import {availableMeanings,ensureMeaningFont,meaningInfo,savedMeaning,saveMeaning,withMeaning} from './meanings.js';
 import {appLink,shareCaption,fullCaption,SHARE_APPS} from './share-links.js';
 import {recordFullVideo,createAmbient,resolveNatureSound,EXPORT_SIZES,exportDimensions,exportBitrate,probeExportSupport,usableExportSize,formatClock,isLongScene,estimateExportBytes,qualityLabel,exportCapacity,longestExport} from './browser-renderer.js';
 import { createVideoAsset, publicationTarget, publishingRequest } from './publication.js';
@@ -161,7 +162,7 @@ ${hashtags.join(' ')}`;
   } else if (mode === 'lessons') {
     const lesson = selectedLesson || DEFAULT_LESSON;
     const ayahs = lessonVerses(lesson);
-    const quoteBlock = lesson.quote ? `${lesson.quote}\n(${lessonReference(lesson)}, ${TRANSLATION_NAME} translation)\n\n` : '';
+    const quoteBlock = lesson.quote ? `${lesson.quote}\n(${lessonReference(lesson)}, ${lesson.quoteCredit || TRANSLATION_NAME} translation)\n\n` : '';
     const surahClean = (lesson.surahName || 'Surah').replace(/[^a-zA-Z]/g, '');
     const reciterTag = reciterMeta.name.replace(/Sheikh\s*/i, '').replace(/[^a-zA-Z]/g, '');
 
@@ -315,7 +316,7 @@ function generateAIShortsScript(lesson) {
   const themeName = lesson.title;
   const ayahs = lessonVerses(lesson);
   const ref = `Surah ${lesson.surahName} (${lesson.startAyah === lesson.endAyah ? 'Verse' : 'Verses'} ${ayahs})`;
-  const quote = lesson.quote ? `${lesson.quote}\n(${TRANSLATION_NAME} translation)` : ref;
+  const quote = lesson.quote ? `${lesson.quote}\n(${lesson.quoteCredit || TRANSLATION_NAME} translation)` : ref;
 
   let visualMood = 'Cinematic nature and atmospheric serenity';
   let colorGrade = 'Golden hour amber & deep twilight blue';
@@ -724,6 +725,12 @@ export default function App() {
   const [lessonCategory, setLessonCategory] = useState('all');
   const [lessonSearch, setLessonSearch] = useState('');
   const [selectedReciter, setSelectedReciter] = useState('Husary_128kbps');
+  // The language the meaning is shown in. The recitation itself is always the Arabic, by the chosen reciter.
+  const [meaningLanguage, setMeaningLanguageState] = useState(savedMeaning);
+  const [meaningOptions, setMeaningOptions] = useState([meaningInfo('en')]);
+  const setMeaningLanguage = id => { setMeaningLanguageState(id); saveMeaning(id); };
+  useEffect(() => { availableMeanings().then(list => { setMeaningOptions(list); if (!list.some(item => item.id === meaningLanguage)) setMeaningLanguageState('en'); }); }, []);
+  useEffect(() => { ensureMeaningFont(meaningLanguage).catch(() => {}); }, [meaningLanguage]);
   const [ayahData, setAyahData] = useState([]);
   const [currentAyahIndex, setCurrentAyahIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -1081,7 +1088,11 @@ export default function App() {
     const surahPadded = surahNum.toString().padStart(3, '0');
     const reciterFolder = RECITERS_METADATA[selectedReciter] ? RECITERS_METADATA[selectedReciter].folder : 'Husary_128kbps';
 
-    const applyVerses = (rawList) => {
+    const applyVerses = async (englishList) => {
+      if (controller.signal.aborted) return;
+      let rawList = englishList;
+      try { rawList = await withMeaning(englishList, meaningLanguage, surahNum); }
+      catch (error) { if (!controller.signal.aborted) setLoadError(`${error.message} Showing English instead.`); }
       if (controller.signal.aborted) return;
       let verses = rawList.map(item => {
         const numInSurah = item.numberInSurah;
@@ -1125,7 +1136,7 @@ export default function App() {
     };
 
     if (surahCacheRef.current[surahNum]) {
-      applyVerses(surahCacheRef.current[surahNum]);
+      applyVerses(surahCacheRef.current[surahNum]).catch(err => { if (!controller.signal.aborted) setLoadError(err.message); });
       return () => controller.abort();
     }
 
@@ -1147,14 +1158,14 @@ export default function App() {
           }));
 
           surahCacheRef.current[surahNum] = rawList;
-          applyVerses(rawList);
+          return applyVerses(rawList);
         }
       })
       .catch(err => {
         if (!controller.signal.aborted) { setLoadError(`Failed to load Quran texts: ${err.message}`); setStatusText('Text unavailable'); }
       });
     return () => controller.abort();
-  }, [selectedSurah, selectedLesson, activeMode, selectedReciter, loadVersion]);
+  }, [selectedSurah, selectedLesson, activeMode, selectedReciter, meaningLanguage, loadVersion]);
 
   // 3. Background video. Each scene has backup sources; if one will not load in time, the next is tried.
   useEffect(() => {
@@ -1453,7 +1464,7 @@ export default function App() {
             const lLineH = Math.round(lPx * 1.42);
             const lH = lLines.length * lLineH;
 
-            ctx.font = `500 ${tPx}px 'Inter', sans-serif`;
+            ctx.font = `500 ${tPx}px 'Inter', 'Noto Sans Tamil', sans-serif`;
             const tLines = getWrappedLines(ctx, transText, maxContentW);
             const tLineH = Math.round(tPx * 1.42);
             const tH = tLines.length * tLineH;
@@ -1509,7 +1520,7 @@ export default function App() {
           currentY += meas.gap2;
 
           // 3. Draw Translation
-          ctx.font = `500 ${meas.tLineH / 1.42}px 'Inter', sans-serif`;
+          ctx.font = `500 ${meas.tLineH / 1.42}px 'Inter', 'Noto Sans Tamil', sans-serif`;
           ctx.fillStyle = '#ffffff';
           ctx.shadowColor = 'rgba(0,0,0,0.9)';
           ctx.shadowBlur = 12;
@@ -1617,6 +1628,7 @@ export default function App() {
       await audioCtxRef.current.resume();
       await document.fonts.ready;
       await ensureQuranFont();
+      await ensureMeaningFont(meaningLanguage).catch(() => {});
       if(logoUrl&&!logoImgObjRef.current)throw new Error('The logo is still loading. Wait a moment or choose another image.');
       let blob,usedSize=size;
       if(fast){
@@ -1714,6 +1726,7 @@ export default function App() {
         : undefined;
       await document.fonts.ready;
       await ensureQuranFont();
+      await ensureMeaningFont(meaningLanguage).catch(() => {});
       if (logoUrl && !logoImgObjRef.current) throw new Error('The logo is still loading. Wait a moment or choose another image.');
       const overlays = [];
       const count = activeMode === 'nature' || activeMode === 'reflection' ? 1 : ayahData.length;
@@ -2238,8 +2251,8 @@ export default function App() {
   const lessonWithQuote = useMemo(() => {
     const loaded = activeMode === 'lessons' && ayahData[0]?.surahNumber === selectedLesson.surahNumber
       && ayahData[0].numberInSurah === selectedLesson.startAyah && ayahData[ayahData.length - 1].numberInSurah === selectedLesson.endAyah;
-    return { ...selectedLesson, quote: loaded ? lessonQuote(ayahData) : '' };
-  }, [activeMode, selectedLesson, ayahData]);
+    return { ...selectedLesson, quote: loaded ? lessonQuote(ayahData) : '', quoteCredit: meaningInfo(meaningLanguage).translator };
+  }, [activeMode, selectedLesson, ayahData, meaningLanguage]);
 
   // Filtered Preset Videos
   const filteredPresets = PRESET_VIDEOS.filter(p => {
@@ -2542,7 +2555,7 @@ export default function App() {
  arabicFontScale,setArabicFontScale,translationFontScale,setTranslationFontScale,fontPreset,applyFontPreset,socialChannels,autoPostOnFinish,setAutoPostEnabled,
  showSocialModal,setShowSocialModal,connectingChannel,setConnectingChannel,authConnectingTab,setAuthConnectingTab,verifyingToken,authError,setAuthError,authStatusInfo,
  publishModalData,publishedHistory,previewVoiceover,surahs,selectedSurah,setSelectedSurah,selectedLesson,lessonWithQuote,setSelectedLesson,lessonCategory,setLessonCategory,lessonSearch,setLessonSearch,
- selectedReciter,setSelectedReciter,ayahData,currentAyahIndex,isPlaying,selectedVideoUrl,setSelectedVideoUrl,bgCategory,setBgCategory,processingSpeed,setProcessingSpeed,statusText,
+ selectedReciter,setSelectedReciter,meaningLanguage,setMeaningLanguage,meaningOptions,ayahData,currentAyahIndex,isPlaying,selectedVideoUrl,setSelectedVideoUrl,bgCategory,setBgCategory,processingSpeed,setProcessingSpeed,statusText,
  downloadUrl,aspectRatio,setAspectRatio,copiedField,shareStatus,setShareStatus,showAiModal,setShowAiModal,logoUrl,setLogoUrl,
  bgTab,setBgTab,searchKeys,updateSearchKey,searchQuery,setSearchQuery,searchResults,searching,runBackgroundSearch,
  canvasRef,videoRef,audioRefA,audioRefB,isBackendRendering,handleBackendVideoRender,startPlaybackOrRecording,stopPlayback,filteredPresets,captionsKit,
