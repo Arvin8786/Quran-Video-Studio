@@ -60,7 +60,7 @@ export default function PosterStudio({ kind, onStatus }) {
       arabic: chosen.map(verse => `${verse.arabic} \u06DD${verse.numberInSurah.toLocaleString('ar-EG')}`).join(' '),
       english: chosen.map(verse => verse.translation).join(' '),
       reference: `Surah ${SURAH_NAMES[surah - 1]} ${surah}:${verseRange}`,
-      credit: `${TRANSLATION_NAME} translation`,
+      credit: `${TRANSLATION_NAME} translation · QuranEnc.com`,
       showArabic,
     };
   }, [isHadith, hadith, chosen, surah, fromAyah, toAyah, showArabic]);
@@ -70,7 +70,7 @@ export default function PosterStudio({ kind, onStatus }) {
     setFit(drawPoster(canvasRef.current, poster, { size, theme, photo, mark }));
   }, [poster, size, theme, photo, mark, fontsReady]);
 
-  const caption = !poster ? '' : isHadith ? hadithCaption(hadith) : `${poster.english}\n\n${poster.reference} (${TRANSLATION_NAME} translation)\n\nMade with Quran Studio by ProEase Labs`;
+  const caption = !poster ? '' : isHadith ? hadithCaption(hadith) : `${poster.english}\n\n${poster.reference} (${TRANSLATION_NAME} translation, via QuranEnc.com)\n\nMade with Quran Studio by ProEase Labs`;
 
   const chooseSurah = value => { const n = Number(value); setSurah(n); setFromAyah(1); setToAyah(1); setError(''); };
   const chooseFrom = value => { const n = Math.min(Math.max(1, Number(value) || 1), ayahCount); setFromAyah(n); setToAyah(t => Math.min(Math.max(t, n), n + MAX_VERSES - 1, ayahCount)); };

@@ -162,7 +162,7 @@ ${hashtags.join(' ')}`;
   } else if (mode === 'lessons') {
     const lesson = selectedLesson || DEFAULT_LESSON;
     const ayahs = lessonVerses(lesson);
-    const quoteBlock = lesson.quote ? `${lesson.quote}\n(${lessonReference(lesson)}, ${lesson.quoteCredit || TRANSLATION_NAME} translation)\n\n` : '';
+    const quoteBlock = lesson.quote ? `${lesson.quote}\n(${lessonReference(lesson)}, ${lesson.quoteCredit || TRANSLATION_NAME} translation, via ${lesson.quoteSource || 'QuranEnc.com'})\n\n` : '';
     const surahClean = (lesson.surahName || 'Surah').replace(/[^a-zA-Z]/g, '');
     const reciterTag = reciterMeta.name.replace(/Sheikh\s*/i, '').replace(/[^a-zA-Z]/g, '');
 
@@ -2251,7 +2251,7 @@ export default function App() {
   const lessonWithQuote = useMemo(() => {
     const loaded = activeMode === 'lessons' && ayahData[0]?.surahNumber === selectedLesson.surahNumber
       && ayahData[0].numberInSurah === selectedLesson.startAyah && ayahData[ayahData.length - 1].numberInSurah === selectedLesson.endAyah;
-    return { ...selectedLesson, quote: loaded ? lessonQuote(ayahData) : '', quoteCredit: meaningInfo(meaningLanguage).translator };
+    return { ...selectedLesson, quote: loaded ? lessonQuote(ayahData) : '', quoteCredit: meaningInfo(meaningLanguage).translator, quoteSource: meaningInfo(meaningLanguage).source };
   }, [activeMode, selectedLesson, ayahData, meaningLanguage]);
 
   // Filtered Preset Videos

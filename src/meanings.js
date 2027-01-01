@@ -15,7 +15,7 @@ export const saveMeaning = id => { try { localStorage.setItem(STORE, id); } catc
 let available = null;
 /** The meaning languages this build carries (English always). */
 export function availableMeanings(fetcher = globalThis.fetch) {
-  available ??= fetcher(assetUrl('quran/meanings.json')).then(response => response.ok ? response.json() : { languages: ['en'] }).then(data => MEANINGS.filter(item => item.id === 'en' || data.languages?.includes(item.id))).catch(() => { available = null; return [MEANINGS[0]]; });
+  available ??= fetcher(assetUrl('quran/meanings.json')).then(response => response.ok ? response.json() : { languages: ['en'] }).then(data => MEANINGS.filter(item => item.id === 'en' || data.languages?.includes(item.id)).map(item => ({ ...item, version: data.versions?.[item.id] || '' }))).catch(() => { available = null; return [MEANINGS[0]]; });
   return available;
 }
 const cache = new Map();
