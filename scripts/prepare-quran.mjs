@@ -7,7 +7,10 @@ const english=JSON.parse(fs.readFileSync(path.join(root,'dist/quran_en.json'),'u
 fs.mkdirSync(out,{recursive:true});
 // English: QuranEnc's Saheeh International when saved in data/translations/en.json (reuse allowed with credit);
 // otherwise the copy that comes with quran-json.
-const quranEncEnglish=(()=>{const file=new URL('../data/translations/en.json',import.meta.url);return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;})();
+// Waits on one choice: QuranEnc's text carries footnote numbers such as [2] inside verses, and 13 lessons end
+// mid-sentence in its punctuation. Set to 'quranenc' once both are settled.
+const ENGLISH_SOURCE='bundled';
+const quranEncEnglish=(()=>{const file=new URL('../data/translations/en.json',import.meta.url);return ENGLISH_SOURCE==='quranenc'&&fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;})();
 const chapters=[],translations=[];let count=0;
 for(let index=0;index<english.length;index++){
  const chapter=english[index],translit=roman[index];if(chapter.id!==translit.id||chapter.verses.length!==translit.verses.length)throw new Error('Quran datasets do not align');
