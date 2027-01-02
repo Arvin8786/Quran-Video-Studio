@@ -28,7 +28,7 @@ fs.copyFileSync(path.join(root,'LICENSE.txt'),new URL('LICENSE.txt',out));
 fs.writeFileSync(new URL('ATTRIBUTION.md',out),'Quran JSON 3.1.2, Risan Bagja Pradana — https://github.com/risan/quran-json\nArabic text: The Noble Quran Encyclopedia — https://quranenc.com/\nEnglish translation: Umm Muhammad (Saheeh International) — https://tanzil.net/trans/en.sahih\nTransliteration: Tanzil — https://tanzil.net/trans/en.transliteration\n\nUpstream license is preserved in LICENSE.txt. Changes: English/transliteration datasets combined and split by Surah. Verse wording is unchanged.\n');
 // Malay and Tamil meanings, saved in data/translations/ by the "Fetch translations" workflow.
 const languages=['en'],credits=[],versions={};
-for(const language of ['ms','ta']){
+for(const language of ['ta']){
  const file=new URL(`../data/translations/${language}.json`,import.meta.url);
  if(!fs.existsSync(file))continue;
  const data=JSON.parse(fs.readFileSync(file,'utf8'));

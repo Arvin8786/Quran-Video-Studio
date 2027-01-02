@@ -1,9 +1,9 @@
 import { assetUrl } from './service.js';
 // The languages the meaning of a verse can be shown in. Each text is shown exactly as its publisher gives it.
-// English is bundled with the app; Malay and Tamil are added at build time when their files are present.
+// English is bundled with the app; Tamil is added at build time. Malay (Basmeih, Tanzil) was removed: Tanzil's
+// texts are for non-commercial use only, and no Malay translation with a commercial licence was found.
 export const MEANINGS = [
   { id: 'en', label: 'English', native: 'English', translator: 'Saheeh International', source: 'QuranEnc.com' },
-  { id: 'ms', label: 'Malay', native: 'Bahasa Melayu', translator: 'Abdullah Muhammad Basmeih', source: 'Tanzil.net' },
   { id: 'ta', label: 'Tamil', native: 'தமிழ்', translator: 'Shaykh Omar Sharif ibn Abdussalam', source: 'QuranEnc.com' },
 ];
 export const meaningInfo = id => MEANINGS.find(item => item.id === id) || MEANINGS[0];

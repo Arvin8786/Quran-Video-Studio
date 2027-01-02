@@ -2,7 +2,6 @@ import fs from 'node:fs';
 // Downloads the Malay and Tamil meanings once, exactly as their publishers give them, into data/translations/.
 // Run by the "Fetch translations" workflow; the files are then kept in the repository so builds never depend on
 // these sites. Nothing is reworded: each verse's text is stored as the source returned it.
-//   Malay: Abdullah Muhammad Basmeih, from Tanzil (tanzil.net). Tanzil: "for non-commercial purposes only".
 //   Tamil: Shaykh Omar Sharif ibn Abdussalam, from QuranEnc (quranenc.com), republished with credit and version.
 //   English: Saheeh International, from QuranEnc, likewise.
 const out=new URL('../data/translations/',import.meta.url);fs.mkdirSync(out,{recursive:true});
@@ -25,13 +24,4 @@ const quranEnc=async(key,language,name,translator)=>{
 if(missing('ta'))await quranEnc('tamil_omar','ta','Tamil','Shaykh Omar Sharif ibn Abdussalam');
 if(missing('en'))await quranEnc('english_saheeh','en','English','Saheeh International');
 
-// Malay, Tanzil (text with sura|aya numbers).
-if(missing('ms')){
-let raw='';
-for(const url of ['https://tanzil.net/trans/?transID=ms.basmeih&type=txt-2','https://tanzil.net/trans/ms.basmeih']){try{raw=await get(url,'text');if(/^\d+\|\d+\|/m.test(raw))break;}catch(error){console.log(`::warning::${error.message}`);}}
-const malay=Array.from({length:114},()=>[]);let header=[];
-for(const line of raw.split(/\r?\n/)){const match=line.match(/^(\d+)\|(\d+)\|(.*)$/);if(match)malay[Number(match[1])-1][Number(match[2])-1]=match[3];else if(line.startsWith('#'))header.push(line.replace(/^#\s?/,''));}
-check(malay,'Malay');
-fs.writeFileSync(new URL('ms.json',out),JSON.stringify({language:'ms',name:'Bahasa Melayu',translator:'Abdullah Muhammad Basmeih',source:'Tanzil.net',sourceKey:'ms.basmeih',terms:'Tanzil: for non-commercial purposes only; otherwise permission is needed from the translator or publisher. Shown unchanged.',notice:header.join('\n').trim(),surahs:malay}));
-console.log('Saved Malay.');
-}
+// Malay is not fetched: the only source found (Basmeih, Tanzil) is for non-commercial use only.

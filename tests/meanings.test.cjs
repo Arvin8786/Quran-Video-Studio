@@ -5,7 +5,8 @@ const meanings=import('../src/meanings.js');
 
 test('Malay and Tamil meanings cover every verse, unchanged from their sources',()=>{
  const chapters=JSON.parse(fs.readFileSync('public/quran/chapters.json','utf8'));
- for(const [language,translator,source] of [['ms','Abdullah Muhammad Basmeih','Tanzil.net'],['ta','Shaykh Omar Sharif ibn Abdussalam','QuranEnc.com']]){
+ assert.equal(fs.existsSync('data/translations/ms.json'),false,'Malay from Tanzil is non-commercial only');
+ for(const [language,translator,source] of [['ta','Shaykh Omar Sharif ibn Abdussalam','QuranEnc.com']]){
   const file=`data/translations/${language}.json`;if(!fs.existsSync(file))continue;
   const data=JSON.parse(fs.readFileSync(file,'utf8'));
   assert.equal(data.translator,translator);assert.equal(data.source,source);
@@ -18,8 +19,8 @@ test('Malay and Tamil meanings cover every verse, unchanged from their sources',
 test('The chosen language replaces only the meaning; the Arabic stays',async()=>{
  const {withMeaning}=await meanings;
  const verses=[{numberInSurah:5,arabic:'فَإِنَّ',translation:'For indeed'},{numberInSurah:6,arabic:'إِنَّ',translation:'Indeed'}];
- const fake=async url=>({ok:true,json:async()=>(assert.match(url,/quran\/ms\/94\.json$/),['a','b','c','d','Lima','Enam','g','h'])});
- const result=await withMeaning(verses,'ms',94,fake);
+ const fake=async url=>({ok:true,json:async()=>(assert.match(url,/quran\/ta\/94\.json$/),['a','b','c','d','Lima','Enam','g','h'])});
+ const result=await withMeaning(verses,'ta',94,fake);
  assert.deepEqual(result.map(v=>v.translation),['Lima','Enam']);
  assert.deepEqual(result.map(v=>v.arabic),['فَإِنَّ','إِنَّ']);
  assert.equal(await withMeaning(verses,'en',94,fake),verses);

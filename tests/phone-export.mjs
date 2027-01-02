@@ -95,14 +95,14 @@ try{
   assert.equal(await visible('.export-column'),false,'Export should wait for step 3 on a phone');
   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'Step 1 overflows a phone');
   await evaluate('window.scrollTo(0,0)');await shot('1-choose');
-  // Step 2: reciter and the language of the meaning. Malay is chosen, so the style step shows it.
+  // Step 2: reciter and the language of the meaning. Tamil is chosen, so the style step shows it.
   await click('Reciter');await until(()=>visible('.meaning-options'),'Step 2 did not show the reciter and language');
   assert.equal(await visible('[aria-label="Reciter"]'),true,'The reciter choice is not on step 2');
   await evaluate('window.scrollTo(0,0)');await delay(300);await shot('1b-voice');
-  if(await evaluate("[...document.querySelectorAll('.meaning-options button')].some(b=>b.textContent.includes('Bahasa Melayu'))")){
-   await click('Bahasa Melayu');await delay(1500);
-   console.log(`::notice title=Meaning language::Malay chosen; first verse now reads: ${String(await evaluate("document.querySelector('.meaning-options .active')?.textContent||''")).slice(0,60)}`);
-  }else console.log('::warning title=Meaning language::Malay is not in this build');
+  if(await evaluate("[...document.querySelectorAll('.meaning-options button')].some(b=>b.textContent.includes('தமிழ்'))")){
+   await click('தமிழ்');await delay(1500);
+   console.log(`::notice title=Meaning language::Tamil chosen; first verse now reads: ${String(await evaluate("document.querySelector('.meaning-options .active')?.textContent||''")).slice(0,60)}`);
+  }else console.log('::warning title=Meaning language::Tamil is not in this build');
   await click('Style');await until(()=>visible('.preview-panel'),'The style step did not show the preview');
   assert.equal(await visible('.lesson-list'),false,'The lesson list should not show on the style step');
   await evaluate('window.scrollTo(0,0)');await delay(400);await shot('2-style');
