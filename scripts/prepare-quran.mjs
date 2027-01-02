@@ -14,7 +14,7 @@ const arabic=JSON.parse(fs.readFileSync(path.join(root,'dist/quran_en.json'),'ut
 const english=JSON.parse(fs.readFileSync(new URL('../data/translations/en.json',import.meta.url),'utf8'));
 const hideFootnoteNumbers=text=>String(text).replace(/([.!?,;:])\[\d+\]\1/g,'$1').replace(/\s?\[\d+\]/g,'');
 fs.mkdirSync(out,{recursive:true});
-for(const old of ['ms','ta'])fs.rmSync(new URL(`${old}/`,out),{recursive:true,force:true});
+fs.rmSync(new URL('ms/',out),{recursive:true,force:true});
 const chapters=[],translations=[];let count=0;
 for(let index=0;index<arabic.length;index++){
  const chapter=arabic[index],meaning=english.surahs[index];
@@ -32,4 +32,17 @@ fs.copyFileSync(path.join(root,'LICENSE.txt'),new URL('LICENSE.txt',out));
 fs.writeFileSync(new URL('ATTRIBUTION.md',out),`Arabic text and Surah names: Quran JSON 3.1.2, Risan Bagja Pradana (CC BY 4.0, LICENSE.txt) — https://github.com/risan/quran-json — Arabic from The Noble Quran Encyclopedia — https://quranenc.com/
 English meaning: Saheeh International, from QuranEnc.com (version ${english.version}). ${english.terms} Footnote numbers are hidden on screen because the footnotes cannot be shown; the words are unchanged.
 `);
+// Tamil meaning, saved in data/translations/ by the "Fetch translations" workflow (QuranEnc, reuse allowed with credit).
+const languages=['en'],credits=[],versions={en:english.version};
+for(const language of ['ta']){
+ const file=new URL(`../data/translations/${language}.json`,import.meta.url);
+ if(!fs.existsSync(file))continue;
+ const data=JSON.parse(fs.readFileSync(file,'utf8'));
+ if(data.surahs?.length!==114||data.surahs.some((verses,i)=>verses.length!==chapters[i].numberOfAyahs))throw new Error(`${language} meaning does not match the Quran text`);
+ fs.mkdirSync(new URL(`${language}/`,out),{recursive:true});
+ data.surahs.forEach((verses,i)=>fs.writeFileSync(new URL(`${language}/${i+1}.json`,out),JSON.stringify(data.source==='QuranEnc.com'?verses.map(hideFootnoteNumbers):verses)));
+ languages.push(language);if(data.version)versions[language]=data.version;credits.push(`${data.name}: ${data.translator}, from ${data.source}${data.version?` (version ${data.version})`:''}. ${data.terms}`);
+}
+fs.writeFileSync(new URL('meanings.json',out),JSON.stringify({languages,versions}));
+if(credits.length)fs.appendFileSync(new URL('ATTRIBUTION.md',out),credits.join('\n')+'\n');
 console.log(`Prepared ${chapters.length} Surahs and ${count} verses with upstream attribution.`);

@@ -683,6 +683,8 @@ select option { background: var(--surface-2); color: var(--ink) }
   .step-label svg { display: none }
   .studio-grid.step-pick .preview-panel, .studio-grid.step-pick .caption-panel, .studio-grid.step-pick .export-column { display: none }
   .studio-grid.step-pick .inspector-tabs { display: none }
+  .studio-grid.step-voice .preview-panel, .studio-grid.step-voice .caption-panel, .studio-grid.step-voice .export-column, .studio-grid.step-voice .inspector-tabs { display: none }
+  .studio-grid.step-style .inspector-tabs .voice-tab { display: none }
   .studio-grid.step-style .caption-panel, .studio-grid.step-style .export-column { display: none }
   .studio-grid.step-style .inspector-tabs button:first-child { display: none }
   .studio-grid.step-export .inspector { display: none }
@@ -774,4 +776,70 @@ select option { background: var(--surface-2); color: var(--ink) }
 }
 .poster-themes > button[aria-label="Desert sand"] { color: #2e1e08; text-shadow: none }
 
+/* Reciter and language */
+.meaning-options { display: grid; gap: 8px; margin-bottom: 12px }
+.meaning-options button { position: relative; display: grid; gap: 3px; text-align: left; padding: 13px 40px 13px 14px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink) }
+.meaning-options button strong { font-size: 15px; font-weight: 700 }
+.meaning-options button small { font-size: 12px; color: var(--muted) }
+.meaning-options button.active { border-color: var(--gold); background: #e3b95e14 }
+.meaning-options button i { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #1a1205 }
+.meaning-note { margin-top: 4px }
+
+/* Sign-up and account */
+.account-shell { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: radial-gradient(circle at 50% 0%, #e3b95e1f, transparent 55%), var(--bg, #06100d); color: var(--gold) }
+.account-card { width: 100%; max-width: 420px; display: grid; gap: 14px; padding: 26px 22px; border-radius: 24px; background: linear-gradient(180deg, var(--surface-2), var(--surface)); border: 1px solid var(--border-strong); box-shadow: 0 40px 100px -30px #000; color: var(--ink) }
+.account-brand { display: flex; align-items: center; gap: 12px }
+.account-brand img { width: 52px; height: 52px; border-radius: 14px }
+.account-brand strong { display: block; font-size: 18px; font-weight: 750 }
+.account-brand small { display: block; font-size: 12px; color: var(--gold); margin-top: 2px }
+.account-card h1 { font-size: 24px; font-weight: 750; letter-spacing: -.5px; margin-top: 6px }
+.account-lead { font-size: 14px; color: var(--muted); margin-top: -6px }
+.google-button { min-height: 48px; gap: 10px; background: #fff; color: #1f1f1f; border-color: #dadce0; font-weight: 650 }
+.google-button:hover:not(:disabled) { background: #f6f6f6 }
+.account-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px }
+.account-or:before, .account-or:after { content: ''; flex: 1; height: 1px; background: var(--border-strong) }
+.account-form { display: grid; gap: 12px }
+.account-form .field { margin: 0 }
+.account-form .button-primary { min-height: 48px }
+.news-box { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border-strong); background: #ffffff06; cursor: pointer }
+.news-box input { margin-top: 3px; flex-shrink: 0; width: 18px; height: 18px }
+.news-box strong { display: block; font-size: 14px; font-weight: 650; color: var(--ink) }
+.news-box small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px }
+.account-error { font-size: 13px; color: #ffb4a8; background: #ff6b5514; border: 1px solid #ff6b5540; border-radius: 10px; padding: 10px 12px }
+.account-notice { font-size: 13px; color: var(--ink-2); background: #e3b95e14; border: 1px solid #e3b95e40; border-radius: 10px; padding: 10px 12px }
+.link-button { background: none; border: 0; color: var(--gold); font-weight: 650; font-size: 13px; padding: 4px; cursor: pointer; justify-self: center }
+.account-switch { font-size: 13px; color: var(--muted); text-align: center }
+.privacy-note { font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 10px }
+.privacy-note summary { cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-weight: 650; list-style: none }
+.privacy-note summary::-webkit-details-marker { display: none }
+.privacy-note p { margin-top: 8px; line-height: 1.55 }
+.account-labs { font-size: 12px; color: var(--gold); text-align: center; text-decoration: underline; text-underline-offset: 3px }
+.rail-account { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin-bottom: 6px; border-radius: 14px; border: 1px solid var(--border); background: #ffffff05; color: var(--ink); text-align: left }
+.rail-account span:nth-child(2) { flex: 1; min-width: 0 }
+.rail-account strong { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.rail-account small { display: block; font-size: 11px; color: var(--muted) }
+.member-avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #e3b95e26; color: var(--gold); font-weight: 750; font-size: 13px; flex-shrink: 0 }
+.account-dialog { display: grid; gap: 12px }
+.account-dialog .dialog-heading { margin-bottom: 4px }
+.button-danger { background: #c2412d; border-color: #c2412d; color: #fff }
+.button-danger-quiet { background: transparent; border-color: #ff6b5550; color: #ffb4a8 }
+.delete-confirm { display: grid; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid #ff6b5540; background: #ff6b550d }
+.delete-confirm p { font-size: 13px; color: var(--ink-2) }
+.delete-confirm div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.members-page { padding: 20px; display: grid; gap: 16px }
+.members-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.members-summary div { padding: 14px; border-radius: 14px; background: #ffffff06; border: 1px solid var(--border) }
+.members-summary strong { display: block; font-size: 28px; font-weight: 800; color: var(--gold) }
+.members-summary small { font-size: 12px; color: var(--muted) }
+.members-tools { display: flex; flex-direction: column; align-items: stretch; gap: 10px }
+.members-tools .button { width: 100% }
+.voice-intro { margin: -4px 0 12px }
+.members-list { display: grid; gap: 8px }
+.member-row { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 12px; border-radius: 14px; border: 1px solid var(--border); background: #ffffff04 }
+.member-row > div { min-width: 0 }
+.member-row strong { display: block; font-size: 14px; font-weight: 700; color: var(--ink) }
+.member-row small { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis }
+.member-news { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; background: #ffffff0d; color: var(--muted) }
+.member-news.yes { background: #e3b95e26; color: var(--gold) }
+.member-row time { grid-column: 2 / -1; font-size: 11px; color: var(--muted) }
 .text-credit { display: block; width: 100%; font-size: 11px; color: var(--muted); text-align: center; margin-top: 6px }
