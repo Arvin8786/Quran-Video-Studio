@@ -153,7 +153,7 @@ ${hashtags.slice(0, 8).join(' ')}`;
 
 🕊️ Channel: Path to Peace (P.T.P)
 📖 Reflection: Surah Ash-Sharh & Surah Ad-Duha
-🤲 "And your Lord will give you, and you will be satisfied." [Quran 93:5]
+🤲 "And your Lord is going to give you, and you will be satisfied." [Quran 93:5, Saheeh International via QuranEnc.com]
 
 Take a moment to breathe, leave your worries to Allah, and trust divine timing. Subscribe to Path to Peace for daily spiritual solace.
 
@@ -161,7 +161,7 @@ ${hashtags.join(' ')}`;
   } else if (mode === 'lessons') {
     const lesson = selectedLesson || DEFAULT_LESSON;
     const ayahs = lessonVerses(lesson);
-    const quoteBlock = lesson.quote ? `${lesson.quote}\n(${lessonReference(lesson)}, ${TRANSLATION_NAME} translation)\n\n` : '';
+    const quoteBlock = lesson.quote ? `${lesson.quote}\n(${lessonReference(lesson)}, ${TRANSLATION_NAME} translation, via QuranEnc.com)\n\n` : '';
     const surahClean = (lesson.surahName || 'Surah').replace(/[^a-zA-Z]/g, '');
     const reciterTag = reciterMeta.name.replace(/Sheikh\s*/i, '').replace(/[^a-zA-Z]/g, '');
 
@@ -203,7 +203,7 @@ ${quoteBlock}Recited with heartfelt melody and precision by ${reciterMeta.name}.
 
 ${creditsFormatted}
 
-🤲 "And remind, for indeed, the reminder benefits the believers." [Quran 51:55]
+🤲 "And remind, for indeed, the reminder benefits the believers." [Quran 51:55, Saheeh International via QuranEnc.com]
 Hit Subscribe for more uplifting Quran lessons and peaceful recitations!
 
 ${hashtags.join(' ')}`;
@@ -279,7 +279,7 @@ ${creditsFormatted}
 • Video Quality: ${quality}
 • Audio: High-Fidelity Synchronized Audio
 • Visuals: Cinematic Royalty-Free Nature Background Loop (Pexels / Licensed)
-• Overlay: Uthmani script with transliteration and English translation
+• Overlay: Uthmani script with the English meaning
 
 🤲 SPIRITUAL REMINDER & HADITH:
 The Messenger of Allah ﷺ said: "Whoever recites a letter from the Book of Allah, he will receive one good deed as ten good deeds like it." (Sunan at-Tirmidhi)
@@ -368,7 +368,7 @@ function buildPtpReflectionPackage(quote) {
   let visualConcept = 'Slow cinematic drone shot gliding low over calm ocean waves at sunset with warm amber backlight, subtle coastal mist, and centered 9:16 vertical typography with soft golden glows.';
   let matchedVideoId = 'sea-sunset';
   let title = 'If Your Prayers Feel Delayed, Listen To This... 🕊️ | Path to Peace';
-  let description = `To anyone feeling overwhelmed, exhausted, or wondering why their prayers feel unanswered: Allah has not forgotten you. What is written for you will never pass you by.\n\n🕊️ Channel: Path to Peace (P.T.P)\n📖 Reflection: Surah Ash-Sharh & Surah Ad-Duha\n🤲 "And your Lord will give you, and you will be satisfied." [Quran 93:5]\n\nTake a moment to breathe, leave your worries to Allah, and trust divine timing. Subscribe to Path to Peace for daily spiritual solace.\n\n#PathToPeace #IslamicReminder #QuranReflection #InnerPeace #Tawakkul #Shorts #Dua #Sabr`;
+  let description = `To anyone feeling overwhelmed, exhausted, or wondering why their prayers feel unanswered: Allah has not forgotten you. What is written for you will never pass you by.\n\n🕊️ Channel: Path to Peace (P.T.P)\n📖 Reflection: Surah Ash-Sharh & Surah Ad-Duha\n🤲 "And your Lord is going to give you, and you will be satisfied." [Quran 93:5, Saheeh International via QuranEnc.com]\n\nTake a moment to breathe, leave your worries to Allah, and trust divine timing. Subscribe to Path to Peace for daily spiritual solace.\n\n#PathToPeace #IslamicReminder #QuranReflection #InnerPeace #Tawakkul #Shorts #Dua #Sabr`;
   let pinnedComment = 'Drop a 🤍 if you needed this reminder today. What prayer are you patiently trusting Allah with right now? 🤲 Let us make Dua for each other in the comments below.';
   let hashtags = ['#PathToPeace', '#IslamicReminder', '#QuranReflection', '#TrustAllah', '#Dua', '#InnerPeace', '#Shorts', '#Sabr', '#Tawakkul', '#ShortsViral'];
 
@@ -378,12 +378,12 @@ function buildPtpReflectionPackage(quote) {
       'read this and exhale:',
       'Allah sees every tear you hide.',
       'He knows how hard you are trying.',
-      '"Indeed, Allah is with the patient."',
+      '"Indeed, Allāh is with the patient."',
       'Ease is already on its way. 🕊️'
     ];
     voiceover = `(Warm, reassuring, empathetic tone)\n"If today felt heavier than usual, and you feel like no one truly understands the silent battles you are carrying alone...\n\n(Pause 0.8s)\nRemember: Allah sees you.\n\nHe hears the silent prayers you cannot put into words.\n\nEvery heavy breath, every drop of tears, every second of patience is recorded with Him.\n\n(Gentle reassurance)\nRest your heart tonight. Relief is already on its way to you."`;
     title = 'To The Soul Fighting Silent Battles Today... 🕊️ | Path to Peace';
-    description = `You are not alone. When nobody sees what you are going through, Allah sees your heart, your patience, and your silent prayers.\n\n🕊️ Channel: Path to Peace (P.T.P)\n📖 Reflection: Surah Al-Baqarah (2:153)\n🤲 "Indeed, Allah is with the patient."\n\nTake solace in His presence. Subscribe to Path to Peace.\n\n#PathToPeace #SilentBattles #IslamicReminder #Patience #Sabr #Healing #InnerPeace`;
+    description = `You are not alone. When nobody sees what you are going through, Allah sees your heart, your patience, and your silent prayers.\n\n🕊️ Channel: Path to Peace (P.T.P)\n📖 Reflection: Surah Al-Baqarah (2:153)\n🤲 "Indeed, Allāh is with the patient."\n\nTake solace in His presence. Subscribe to Path to Peace.\n\n#PathToPeace #SilentBattles #IslamicReminder #Patience #Sabr #Healing #InnerPeace`;
     pinnedComment = 'Drop a 🕊️ if you are carrying something heavy today. Remember: you never have to carry it alone. Allah is with you.';
   } else if (q.includes('anxious') || q.includes('worry') || q.includes('future') || q.includes('fear')) {
     lines = [
@@ -396,7 +396,7 @@ function buildPtpReflectionPackage(quote) {
     ];
     voiceover = `(Gentle, grounding, calm whisper)\n"If your mind has been racing with worry about tomorrow...\n\nTake a deep breath and let your shoulders drop.\n\n(Pause 0.8s)\nYou don’t have to figure everything out today.\n\nThe same Lord who carried you through yesterday’s storms is already in your tomorrow.\n\nSurrender the uncertainty to Allah. He will never abandon a heart that trusts in Him."`;
     title = 'Stop Worrying About Tomorrow... Listen To This 🕊️ | Path to Peace';
-    description = `Cast your anxieties and future worries to the One who manages the entire universe with absolute mercy and precision.\n\n🕊️ Channel: Path to Peace (P.T.P)\n📖 Reflection: Surah At-Talaq (65:3)\n🤲 "And whoever relies upon Allah - then He is sufficient for him."\n\n#PathToPeace #AnxietyRelief #Tawakkul #TrustAllah #IslamicReminder #InnerPeace`;
+    description = `Cast your anxieties and future worries to the One who manages the entire universe with absolute mercy and precision.\n\n🕊️ Channel: Path to Peace (P.T.P)\n📖 Reflection: Surah At-Talaq (65:3)\n🤲 "And whoever relies upon Allāh - then He is sufficient for him."\n\n#PathToPeace #AnxietyRelief #Tawakkul #TrustAllah #IslamicReminder #InnerPeace`;
     pinnedComment = 'Say "Alhamdulillah" and let go of the worry. Allah is in control of your tomorrow. 🤍';
   } else if (q.includes('break') || q.includes('grief') || q.includes('heart') || q.includes('hurt') || q.includes('sad')) {
     lines = [
@@ -1438,7 +1438,8 @@ export default function App() {
           const baseTransPx = aspectRatio === '9:16' ? Math.round(42 * tScale) : Math.round(36 * tScale);
 
           const arabicFull = curVerse.arabic + ` ۝${curVerse.numberInSurah}`;
-          const transLitText = `"${curVerse.transliteration}"`;
+          // No English letters under the Arabic: that text was for non-commercial use only.
+          const transLitText = curVerse.transliteration ? `"${curVerse.transliteration}"` : '';
           const transText = curVerse.translation;
 
           // Dynamic measurement helper
@@ -1449,7 +1450,7 @@ export default function App() {
             const aH = aLines.length * aLineH;
 
             ctx.font = `italic 600 ${lPx}px 'Inter', sans-serif`;
-            const lLines = getWrappedLines(ctx, transLitText, maxContentW);
+            const lLines = transLitText ? getWrappedLines(ctx, transLitText, maxContentW) : [];
             const lLineH = Math.round(lPx * 1.42);
             const lH = lLines.length * lLineH;
 
@@ -1459,7 +1460,7 @@ export default function App() {
             const tH = tLines.length * tLineH;
 
             const gap1 = Math.round(22 * Math.min(1.2, tScale));
-            const gap2 = Math.round(18 * Math.min(1.2, tScale));
+            const gap2 = lLines.length ? Math.round(18 * Math.min(1.2, tScale)) : 0;
             const totalH = aH + gap1 + lH + gap2 + tH;
 
             return { aLines, aLineH, aH, lLines, lLineH, lH, tLines, tLineH, tH, gap1, gap2, totalH };

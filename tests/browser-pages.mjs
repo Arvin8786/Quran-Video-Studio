@@ -78,7 +78,7 @@ try{
  // Before an export the panel previews two lines, so check what "Copy description" really copies.
  await evaluate("window.__copied='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__copied=text;}},configurable:true})");
  await click('Copy description');await until(()=>evaluate("window.__copied.length>0"),'The description was not copied');const caption=await evaluate('window.__copied');
- assert.ok(caption.includes('Neither drowsiness overtakes Him nor sleep')&&caption.includes('(Quran 2:255, Saheeh International translation)'),`The caption does not quote the verse and name the translation: ${caption}`);
+ assert.ok(caption.includes('Neither drowsiness overtakes Him nor sleep')&&caption.includes('(Quran 2:255, Saheeh International translation, via QuranEnc.com)'),`The caption does not quote the verse and name the translation: ${caption}`);
  await evaluate('delete navigator.clipboard');
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(150);
  await setInput('Search lessons','');await until(async()=>await lessonCount()===40,'Clearing the search did not restore the lessons');
