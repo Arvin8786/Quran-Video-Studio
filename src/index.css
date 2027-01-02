@@ -842,3 +842,4 @@ select option { background: var(--surface-2); color: var(--ink) }
 .member-news { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; background: #ffffff0d; color: var(--muted) }
 .member-news.yes { background: #e3b95e26; color: var(--gold) }
 .member-row time { grid-column: 2 / -1; font-size: 11px; color: var(--muted) }
+.text-credit { display: block; width: 100%; font-size: 11px; color: var(--muted); text-align: center; margin-top: 6px }

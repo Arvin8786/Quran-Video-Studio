@@ -42,8 +42,17 @@ test('Database rules: only the owner lists members; each person touches only the
  assert.match(rules,/email_verified == true/);
 });
 
-test('Sign-in stays off until Firebase settings are filled in',async()=>{
+test('Sign-in stays off until the Firebase settings are set on Render',async()=>{
  const {ACCOUNTS_ON}=await account;
- const config=fs.readFileSync('src/firebase-config.js','utf8');
- if(/FIREBASE_CONFIG = null/.test(config))assert.equal(ACCOUNTS_ON,false);
+ if(!process.env.VITE_FIREBASE_CONFIG)assert.equal(ACCOUNTS_ON,false);
+});
+
+test('Firebase settings are read from the plain config or from JSON',async()=>{
+ const {parseFirebaseConfig}=await import('../src/firebase-config.js');
+ const plain=`const firebaseConfig = {\n  apiKey: "AIzaTest",\n  authDomain: "demo.firebaseapp.com",\n  projectId: "demo",\n  appId: "1:2:web:3",\n};`;
+ assert.deepEqual(parseFirebaseConfig(plain),{apiKey:'AIzaTest',authDomain:'demo.firebaseapp.com',projectId:'demo',appId:'1:2:web:3'});
+ assert.equal(parseFirebaseConfig('{"apiKey":"AIzaTest","projectId":"demo"}').projectId,'demo');
+ assert.equal(parseFirebaseConfig(''),null);
+ assert.equal(parseFirebaseConfig('{"projectId":"demo"}'),null);
+ assert.equal(parseFirebaseConfig('not a config'),null);
 });

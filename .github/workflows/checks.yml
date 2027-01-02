@@ -89,7 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        image: [phone-1-choose, phone-1b-voice, phone-2-style, phone-3-export, signup-1-welcome, signup-2-register, signup-3-account, signup-4-members]
+        image: [phone-1-choose, phone-1b-voice, phone-2-style, phone-3-export, poster-0-menu, poster-1-verse, poster-2-verse-image, signup-1-welcome, signup-2-register, signup-3-account, signup-4-members]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
