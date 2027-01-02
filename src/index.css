@@ -773,3 +773,5 @@ select option { background: var(--surface-2); color: var(--ink) }
   .poster-actions .button-primary { grid-column: 1 / -1 }
 }
 .poster-themes > button[aria-label="Desert sand"] { color: #2e1e08; text-shadow: none }
+
+.text-credit { display: block; width: 100%; font-size: 11px; color: var(--muted); text-align: center; margin-top: 6px }

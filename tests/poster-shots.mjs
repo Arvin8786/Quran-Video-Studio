@@ -53,7 +53,7 @@ try{
  // The menu, with the two new choices.
  await click('.mobile-menu');await delay(600);await shot('0-menu');
  const navText=await evaluate(`document.querySelector('.main-nav').innerText`);
- assert.match(navText,/Verse poster/);assert.match(navText,/Hadith poster/);
+ assert.match(navText,/Verse poster/);const hadithOn=/Hadith poster/.test(navText);
  assert.equal(await evaluate(`document.title`),'Quran Studio | A proud product of ProEase Labs');
  // Verse poster: Surah 94, verses 5 to 6, from the bundled Quran text.
  await clickText('.main-nav button','Verse poster');
@@ -70,6 +70,8 @@ try{
  console.log(`::notice title=Verse poster::Surah 94:5–6 drawn from the app's own Quran text (${expected.length} characters of translation).`);
  // Story size and the Dusk look.
  await clickText('.poster-sizes button','Story');await evaluate(`document.querySelector('[aria-label="Dusk"]').click()`);await delay(800);await posterShot('3-verse-story');
+ if(!hadithOn)console.log('::notice title=Hadith poster::Hidden: its English translations are not cleared for commercial use.');
+ else{
  // Hadith poster: Sahih al-Bukhari number 13, read live from the source.
  await clickText('.main-nav button','Hadith poster');
  await until(()=>evaluate(`!!document.querySelector('input[aria-label="Hadith number"]')`),'The hadith page did not open');
@@ -91,6 +93,7 @@ try{
  await delay(1200);await posterShot('6-hadith-muslim');
  const fit=await evaluate(`!document.querySelector('.poster-preview .poster-error')`);
  console.log(`::notice title=Short hadith::${await evaluate(`document.querySelector('.poster-source strong').textContent`)} ${fit?'fits':'does not fit'} the poster.`);
+ }
  assert.deepEqual(errors,[],'The page threw no errors');
  console.log('Posters checked.');
 }catch(error){console.log(`::error title=Posters::${error.message}`);process.exitCode=1;}

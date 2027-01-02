@@ -3,6 +3,10 @@
 // dataset gives them, with the collection, the hadith number and the translator. Nothing here is typed or
 // generated: this file only knows where to fetch a hadith and how to read the answer.
 
+// Off while Quran Studio is offered publicly by ProEase Labs: the English translations (Muhsin Khan's Sahih
+// al-Bukhari, Abdul Hamid Siddiqui's Sahih Muslim) are published books with no licence for reuse, so the hadith
+// poster stays hidden until a licensed translation or the publishers' permission is in place.
+export const HADITH_POSTERS = false;
 export const HADITH_COLLECTIONS = [
   { id: 'bukhari', name: 'Sahih al-Bukhari', translator: 'Muhsin Khan', count: 7563 },
   { id: 'muslim', name: 'Sahih Muslim', translator: 'Abdul Hamid Siddiqui', count: 7500 },

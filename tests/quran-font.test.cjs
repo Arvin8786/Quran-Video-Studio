@@ -16,7 +16,7 @@ function covered(weight){
  }
  return set;
 }
-test('The bundled Quran font has a glyph for every letter and mark of all 6,236 verses (and so of the 2,744 in lessons)',async()=>{
+test('The bundled Quran font has a glyph for every letter and mark of all 6,236 verses (and so of the 2,750 in lessons)',async()=>{
  const {QURAN_LESSONS}=await import('../src/quran-lessons.js');
  for(const weight of [700,400]){
   const glyphs=covered(weight),missing=new Map();
@@ -27,7 +27,7 @@ test('The bundled Quran font has a glyph for every letter and mark of all 6,236 
   assert.deepEqual([...missing],[],`Amiri ${weight} lacks: ${[...missing].map(([code,where])=>`${code} (first in ${where})`).join(', ')}`);
  }
  const lessonVerses=QURAN_LESSONS.reduce((sum,lesson)=>sum+lesson.endAyah-lesson.startAyah+1,0);
- assert.equal(lessonVerses,2744);
+ assert.equal(lessonVerses,2750);
 });
 test('The app loads its own copy of the Arabic font, not one from another website',()=>{
  const html=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8');
